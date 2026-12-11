@@ -8,9 +8,19 @@ import type {
   ProtocolModel,
   DiagramIndexEntry,
   FixReview,
+  Guide,
+  GuideChapterId,
 } from '../../src/types/index';
 
-export type { FactsFunction, Invariant, ProtocolModel, DiagramIndexEntry, FixReview };
+export type {
+  FactsFunction,
+  Invariant,
+  ProtocolModel,
+  DiagramIndexEntry,
+  FixReview,
+  Guide,
+  GuideChapterId,
+};
 
 export type Severity = 'Critical' | 'High' | 'Medium' | 'Low' | 'Info';
 export type ReviewState = 'unread' | 'read' | 'questioned' | 'cleared';

@@ -1,8 +1,9 @@
 import { readJsonFile, readMarkdownFile } from '@/lib/data';
 import { buildBoard, cardRefs } from '@/lib/server/board';
-import { readIndex, sceneMtime } from '@/lib/server/diagrams';
+import { readIndex, riskNotes, sceneMtime } from '@/lib/server/diagrams';
 import { outDir, readFacts, readReview } from '@/lib/server/workspace';
-import { readInvariants, readProtocolModel } from '../../../src/core/model';
+import { readGuide, readInvariants, readProtocolModel } from '../../../src/core/model';
+import { buildToc, chapterHasText, contestedClaims, modelSections } from '@/lib/guide';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Toolbar } from '@/components/ui/SplitView';
 import {
@@ -15,28 +16,27 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-const READING_ORDER = ['custody', 'privilege', 'accounting', 'sequence', 'state-machine'];
-const readingRank = (type: string) => {
-  const i = READING_ORDER.indexOf(type);
-  return i < 0 ? READING_ORDER.length : i;
-};
-
 interface SpecFile {
   items?: SpecItem[];
 }
 
-/** Model answers: how does this protocol hold value and power, and what must stay true? */
+/**
+ * Model answers: how does this protocol hold value and power, and what must stay true?
+ * It reads as seven chapters, from plain words to where it can break (lib/guide.ts).
+ */
 export default function ModelPage() {
   const dir = outDir();
   const model = readProtocolModel(dir);
   const invariants = readInvariants(dir).invariants;
   const spec = readJsonFile<SpecFile>('spec-conformance.json');
-  // Reading order for someone new to the protocol: where the value sits, who controls it, how
-  // it is accounted, how it moves, how it changes state. Stable: index order within a kind.
-  const diagrams: DiagramEntry[] = readIndex()
-    .map((d) => ({ ...d, mtime: sceneMtime(d.name) }))
-    .sort((a, b) => readingRank(a.type) - readingRank(b.type));
-  // Written by /init-audit's synthesizer: what the protocol does, key contracts, architecture.
+  const guide = readGuide(dir);
+  const diagrams: DiagramEntry[] = readIndex().map((d) => ({
+    ...d,
+    mtime: sceneMtime(d.name),
+    risks: riskNotes(d.name),
+  }));
+  // Written by /init-audit's synthesizer for the report; on this page it is the technical
+  // overview in "The moving parts", after the reader has the plain picture.
   const overview = readMarkdownFile('overview.md');
   const projectName =
     readJsonFile<{ project?: { name?: string } }>('config.json')?.project?.name ?? 'Protocol';
@@ -44,6 +44,7 @@ export default function ModelPage() {
   if (
     !model &&
     !overview &&
+    !guide &&
     diagrams.length === 0 &&
     invariants.length === 0 &&
     !spec?.items?.length
@@ -102,9 +103,27 @@ export default function ModelPage() {
     for (const fn of c.functions) cardsByFn[fn] = [...(cardsByFn[fn] ?? []), c.id];
   }
 
+  const sections = modelSections({
+    model,
+    invariants: invariants.length,
+    spec: spec?.items?.length ?? 0,
+    hasOverview: Boolean(overview?.trim()),
+  });
+  const contested = contestedClaims(model, invariants);
+  const toc = buildToc({
+    diagrams,
+    sections,
+    hasText: (id) =>
+      chapterHasText(id, { guide, summary: model?.summary ?? '', contested: contested.length }),
+  });
+
   return (
     <ModelClient
       model={model}
+      guide={guide}
+      toc={toc}
+      sections={sections}
+      contested={contested}
       overview={overview}
       projectName={projectName}
       invariants={invariants}

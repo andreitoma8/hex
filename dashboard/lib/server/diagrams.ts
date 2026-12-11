@@ -82,6 +82,19 @@ export function figureMtime(name: string): number {
   }
 }
 
+/**
+ * Scene node ids (`note-<i>`) of the spec's risk annotations: the Model page hides them on
+ * a first read before the "Where it can break" chapter.
+ */
+export function riskNotes(name: string): string[] {
+  const spec = readJson<{ annotations?: Array<{ kind?: string }> }>(
+    path.join(diagramsDir(), `${name}.spec.json`),
+  );
+  return (spec?.annotations ?? []).flatMap((a, i) =>
+    (a.kind ?? 'risk') === 'risk' ? [`note-${i}`] : [],
+  );
+}
+
 export function readScene(name: string): SceneFile | null {
   return readJson<SceneFile>(scenePath(name));
 }

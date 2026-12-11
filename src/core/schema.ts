@@ -777,9 +777,7 @@ export const AccountingDiagramSchema = z.object({
   ),
 });
 
-export const SequenceDiagramSchema = z.object({
-  ...DiagramBase,
-  type: z.literal('sequence'),
+const SequenceFields = {
   participants: z.array(
     z.object({
       id: z.string(),
@@ -798,6 +796,20 @@ export const SequenceDiagramSchema = z.object({
       note: z.string().optional(),
     }),
   ),
+};
+
+/** A risky flow: how the parts can be turned against users. */
+export const SequenceDiagramSchema = z.object({
+  ...DiagramBase,
+  ...SequenceFields,
+  type: z.literal('sequence'),
+});
+
+/** A normal user journey, everything going right; drawn like a sequence. */
+export const FlowDiagramSchema = z.object({
+  ...DiagramBase,
+  ...SequenceFields,
+  type: z.literal('flow'),
 });
 
 export const DiagramSpecSchema = z.discriminatedUnion('type', [
@@ -806,7 +818,65 @@ export const DiagramSpecSchema = z.discriminatedUnion('type', [
   StateMachineDiagramSchema,
   AccountingDiagramSchema,
   SequenceDiagramSchema,
+  FlowDiagramSchema,
 ]);
+
+// ─── Guide (.hex/model/guide.json): the Model page's plain-English chapters ───
+
+/** The Model page's chapters, in reading order: each one level deeper than the last. */
+export const GUIDE_CHAPTERS = [
+  'plain',
+  'normal',
+  'parts',
+  'power',
+  'books',
+  'guarantees',
+  'risks',
+] as const;
+export const GuideChapterIdSchema = z.enum(GUIDE_CHAPTERS);
+
+export const GuideSchema = z.object({
+  generated_at: z.string(),
+  /** One or two sentences, no identifiers: what it is and who it is for. */
+  pitch: z.string().default(''),
+  /** Markdown body per chapter. */
+  chapters: z.record(GuideChapterIdSchema, z.object({ body: z.string().default('') })).default({}),
+  /** One or two plain sentences per page, keyed `d:<diagram>` or `s:<section>`. */
+  pages: z.record(z.string(), z.string()).default({}),
+  glossary: z
+    .array(
+      z.object({
+        term: z.string().min(1),
+        plural: z.string().optional(),
+        /** What it means, in plain words. */
+        plain: z.string().min(1),
+        /** Where it lives in the code (`sharesOf[user]`). */
+        code: z.string().optional(),
+        /** The chapter that introduces it. */
+        chapter: GuideChapterIdSchema,
+      }),
+    )
+    .default([]),
+  /** A happy-path run with concrete numbers, every value computed from the code. */
+  example: z
+    .object({
+      title: z.string(),
+      setup: z.string().default(''),
+      quantities: z.array(
+        z.object({ id: z.string(), label: z.string(), unit: z.string().optional() }),
+      ),
+      steps: z.array(
+        z.object({
+          text: z.string(),
+          /** Exact facts function id the step calls. */
+          ref: z.string().optional(),
+          /** Quantity id → value after the step, as written ("100", "1.00", "~119.8"). */
+          state: z.record(z.string(), z.string()).default({}),
+        }),
+      ),
+    })
+    .optional(),
+});
 
 export const DiagramIndexEntrySchema = z.object({
   name: z.string(),

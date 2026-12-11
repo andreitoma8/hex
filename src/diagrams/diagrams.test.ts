@@ -161,6 +161,31 @@ export const SPECS: unknown[] = [
       },
     ],
   },
+  {
+    name: 'flow-deposit-withdraw',
+    type: 'flow',
+    title: 'A deposit, then a withdrawal',
+    takeaway:
+      'Tokens go in through deposit and come back out through withdraw, priced the same way.',
+    participants: [
+      { id: 'user', label: 'Depositor', kind: 'actor' },
+      { id: 'vault', label: 'Vault', ref: 'Vault' },
+      { id: 'token', label: 'Token', kind: 'external' },
+    ],
+    messages: [
+      { from: 'user', to: 'vault', label: 'deposit(100)', ref: 'Vault.deposit(uint256)' },
+      { from: 'vault', to: 'token', label: 'transferFrom', kind: 'transfer' },
+      {
+        from: 'vault',
+        to: 'vault',
+        label: 'mint shares',
+        kind: 'state',
+        note: 'Shares up by 100.',
+      },
+      { from: 'user', to: 'vault', label: 'withdraw(100)', ref: 'Vault.withdraw(uint256)' },
+    ],
+    annotations: [{ target: 'vault', text: 'Price = balance / shares.', kind: 'note' }],
+  },
 ];
 
 const parsed = SPECS.map((s) => DiagramSpecSchema.parse(s)) as DiagramSpec[];
@@ -214,6 +239,46 @@ describe('diagram layout', () => {
     const user = scene.shapes.find((s) => s.id === 'user')!;
     const one = at.find((s) => s.label === '1')!;
     expect(Math.abs(one.x - (user.x + user.w - 11))).toBeLessThanOrEqual(1);
+  });
+
+  it.each(['custody', 'state-machine'])(
+    '%s: notes sit in a side column with numbered callouts, no leaders',
+    (type) => {
+      const spec = parsed.find((s) => s.type === type)!;
+      const scene = layoutDiagram(spec);
+      expect(scene.arrows.filter((a) => a.style === 'annotation')).toHaveLength(0);
+      const note = scene.shapes.find((s) => s.id === 'note-0')!;
+      const body = scene.shapes.filter(
+        (s) => !s.id.startsWith('note-') && s.id !== 'title' && s.id !== 'takeaway',
+      );
+      for (const b of body) expect(note.x).toBeGreaterThan(b.x + b.w);
+      const target = scene.shapes.find((s) => s.id === spec.annotations[0].target)!;
+      const at = scene.shapes.find((s) => s.id === 'note-0-at')!;
+      expect(Math.abs(at.x - (target.x + target.w - 11))).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it('stacks plain notes above risks, so hiding the risks leaves no gap', () => {
+    const spec = DiagramSpecSchema.parse({
+      ...(SPECS[0] as object),
+      annotations: [
+        { target: 'user', text: 'Risk on the depositor.', kind: 'risk' },
+        { target: 'vault', text: 'How to read the vault.', kind: 'note' },
+      ],
+    }) as DiagramSpec;
+    const scene = layoutDiagram(spec);
+    const note = scene.shapes.find((s) => s.id === 'note-1')!;
+    const risk = scene.shapes.find((s) => s.id === 'note-0')!;
+    expect(note.y).toBeLessThan(risk.y);
+    expect(scene.shapes.find((s) => s.id === 'note-1-num')!.label).toBe('1');
+  });
+
+  it('lays out a normal flow like a sequence', () => {
+    const flow = parsed.find((s) => s.type === 'flow')!;
+    const scene = layoutDiagram(flow);
+    expect(scene.arrows.filter((a) => a.style === 'lifeline')).toHaveLength(3);
+    expect(scene.arrows.some((a) => a.ref === 'Vault.deposit(uint256)')).toBe(true);
+    expect(scene.shapes.some((s) => s.id === 'msgnote-2')).toBe(true);
   });
 
   it('is deterministic', () => {

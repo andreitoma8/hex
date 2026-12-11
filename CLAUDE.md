@@ -11,13 +11,14 @@ The dashboard is a calm review workspace that sits next to the auditor's Claude 
 design decision follows from these:
 - **One question, one action.** Every screen answers one question and has one obvious next action
   (Today: "what next?" → Continue; Review: "is this function safe?" → Clear; Model: "how does it
-  hold value and power?" → the overview's Start with the first diagram, then Use in report). Only
-  that action uses the accent fill.
+  hold value and power?" → each chapter's Continue, then Use in report). Only that action uses the
+  accent fill.
 - **Content first, chrome last.** No decoration, no nested cards, no badge clutter, no wide
   multi-column tables by default.
 - **Progressive disclosure.** Lists show only what's needed to choose; everything else lives in the
   right-hand inspector (Mail/Xcode three-pane: source list | content | inspector). Rarely needed
-  controls hide behind a toggle (e.g. the canvas Style panel).
+  controls hide behind a toggle (e.g. the canvas Style panel). Explanations go from plain words to
+  detail: the Model page is a guided read whose chapters each go one level deeper.
 - **One accent.** Indigo marks selection and the primary action, nothing else. No accent text for
   code, no accent chips, no accent banners.
 - **Quiet severity and status.** A small colored dot plus a word, never a filled badge.
@@ -29,7 +30,7 @@ design decision follows from these:
   `/` search, `⌘K` go to anything, `⌘\` toggle the sidebar, `Esc` close; every mutation toasts with
   Undo.
 - **Empty states** are one sentence plus the single command that fills them (`hex facts`,
-  `/init-audit`, `/generate-report`).
+  `/init-audit`, `/explain-protocol`, `/generate-report`).
 
 ## Typography
 - **Display/body**: Manrope (Google Fonts), variable weight 200-800
@@ -98,7 +99,24 @@ resize, double-click to reset, arrow keys nudge; the hairline shows `border-emph
 Widths are CSS variables (`--w-<page>-list`, `--w-<page>-inspector`, `--w-sidebar`) remembered
 per viewer and restored before first paint (`lib/pane-width.ts`).
 
-### Document pages (Today, Changes overview, Model overview)
+### Model: a guided read
+The Model page reads as seven chapters, each answering one question one level deeper than the
+last: In plain words → A normal run → The moving parts → Who's in charge → Keeping the books →
+What must always hold → Where it can break (`lib/guide.ts`). The source list is the contents:
+numbered chapter rows with a small reading ring, their pages (diagrams and model sections, placed
+by type) indented under them with a read dot. A chapter's own page is a document page (eyebrow
+"Chapter n of 7", display title, the question, the guide's words, its aids, "New words", "In this
+chapter", then Continue). Section and diagram pages carry the chapter as their eyebrow and the
+guide's plain lead before the technical content. `j`/`k` walk the reading order; a page counts as
+read after 1.5s (per viewer, `lib/read-progress.ts`), and the page opens on the first unread one.
+The words come from `.hex/model/guide.json` (`/explain-protocol`, or `/init-audit`); it also holds
+the glossary (dotted underline, 450ms hover definition) and the worked example (numbered hairline
+steps, quantities on a caption line, changed values in `text-primary`). Without a guide the same
+contents work on the model alone. On a first read before the last chapter, a diagram holds its risk
+notes (and its takeaway, when the guide has a lead) back; a quiet pill at the canvas bottom ("4
+risks hidden · Show") reveals them. Edits and Use in report always include the hidden notes.
+
+### Document pages (Today, Changes overview, Model chapters)
 One centered column, max 720-780px, generous top padding (56px), sections separated by whitespace
 and hairline-bordered lists.
 

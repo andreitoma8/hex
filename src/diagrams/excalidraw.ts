@@ -154,6 +154,8 @@ export function toExcalidraw(
       const t = textEl(id, s, s.label, s.fontSize, st.stroke, null);
       if (s.style === 'title') t.fontSize = s.fontSize;
       if (s.ref) t.customData = { hexRef: s.ref, hexNode: s.id };
+      // The dashboard holds the takeaway back with the risks on a first read.
+      else if (s.style === 'title' || s.style === 'takeaway') t.customData = { hexHeader: s.style };
       elements.push(t);
       shapeEl.set(s.id, t);
       continue;

@@ -4,9 +4,10 @@ import path from 'node:path';
 import { logger } from '../core/logger.js';
 import { loadProjectContext } from '../core/config.js';
 import { reportError } from '../core/errors.js';
-import { InvariantsFileSchema, ProtocolModelSchema } from '../core/schema.js';
+import { GuideSchema, InvariantsFileSchema, ProtocolModelSchema } from '../core/schema.js';
 import {
   applyVerdicts,
+  checkGuide,
   invariantsMarkdown,
   linkInvariantIssue,
   modelDir,
@@ -53,7 +54,7 @@ const showCmd = new Command('show')
  */
 const validateCmd = new Command('validate')
   .description(
-    'Schema-check the model and invariants and verify every cited function id exists in facts',
+    'Schema-check the model, invariants and guide and verify every cited function id exists in facts',
   )
   .option('--project <dir>', 'Project directory')
   .action((opts: { project?: string }) => {
@@ -106,11 +107,36 @@ const validateCmd = new Command('validate')
             i.scope.functions.forEach((f) => checkFn(`invariant ${i.id}`, f)),
           );
       }
+      const guidePath = path.join(modelDir(dir), 'guide.json');
+      let guideChecked = false;
+      if (fs.existsSync(guidePath)) {
+        const r = GuideSchema.safeParse(JSON.parse(fs.readFileSync(guidePath, 'utf-8')));
+        if (!r.success)
+          for (const i of r.error.issues)
+            problems.push(`guide.json ${i.path.join('.')}: ${i.message}`);
+        else {
+          const diagramsDir = path.join(modelDir(dir), 'diagrams');
+          const diagrams = new Set(
+            fs.existsSync(diagramsDir)
+              ? fs
+                  .readdirSync(diagramsDir)
+                  .filter((f) => f.endsWith('.spec.json'))
+                  .map((f) => f.slice(0, -'.spec.json'.length))
+              : [],
+          );
+          const g = checkGuide(r.data, { fnIds: facts ? fnIds : null, diagrams });
+          problems.push(...g.problems);
+          for (const w of g.warnings) logger.warn(w);
+          guideChecked = true;
+        }
+      }
       if (problems.length) {
         for (const p of problems) logger.error(p);
         process.exit(1);
       }
-      logger.success('Model and invariants are valid; every cited function exists.');
+      logger.success(
+        `Model${guideChecked ? ', invariants and guide are' : ' and invariants are'} valid; every cited function exists.`,
+      );
     } catch (err) {
       fail(err);
     }

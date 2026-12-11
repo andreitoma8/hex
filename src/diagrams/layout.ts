@@ -326,7 +326,6 @@ function custody(spec: Extract<DiagramSpec, { type: 'custody' }>): Body {
       kind: 'rect' as const,
       ref: h.ref,
     })),
-    ...annotationNodes(spec),
   ];
   const edges: GEdge[] = [
     ...spec.moves.map((m) => ({
@@ -336,9 +335,8 @@ function custody(spec: Extract<DiagramSpec, { type: 'custody' }>): Body {
       style: 'move' as const,
       ref: m.ref,
     })),
-    ...annotationEdges(spec),
   ];
-  return graphLayout(nodes, edges, 'LR');
+  return sideAnnotations(spec, graphLayout(nodes, edges, 'LR'));
 }
 
 function stateMachine(spec: Extract<DiagramSpec, { type: 'state-machine' }>): Body {
@@ -349,7 +347,6 @@ function stateMachine(spec: Extract<DiagramSpec, { type: 'state-machine' }>): Bo
       style: (s.terminal ? 'state-terminal' : 'state') as ShapeStyle,
       kind: 'rect' as const,
     })),
-    ...annotationNodes(spec),
   ];
   const edges: GEdge[] = [
     ...spec.transitions.map((t) => ({
@@ -359,26 +356,8 @@ function stateMachine(spec: Extract<DiagramSpec, { type: 'state-machine' }>): Bo
       style: 'transition' as const,
       ref: t.ref,
     })),
-    ...annotationEdges(spec),
   ];
-  return graphLayout(nodes, edges, 'LR');
-}
-
-function annotationNodes(spec: DiagramSpec): GNode[] {
-  return spec.annotations.map((a, i) => ({
-    id: `note-${i}`,
-    label: a.text,
-    style: a.kind === 'risk' ? ('risk' as const) : ('note' as const),
-    kind: 'rect' as const,
-    maxChars: 30,
-  }));
-}
-function annotationEdges(spec: DiagramSpec): GEdge[] {
-  return spec.annotations.map((a, i) => ({
-    from: a.target,
-    to: `note-${i}`,
-    style: 'annotation' as const,
-  }));
+  return sideAnnotations(spec, graphLayout(nodes, edges, 'LR'));
 }
 
 const CALLOUT = 22;
@@ -408,11 +387,13 @@ function sideAnnotations(spec: DiagramSpec, body: Body): Body {
   const shapes = [...body.shapes];
   let maxX = body.width;
   let maxY = body.height;
-  // Number in reading order (top to bottom, then left to right).
+  // Notes first, then risks, each in reading order (top to bottom, then left to right):
+  // the dashboard can then hold the risks back on a first read without leaving a gap.
   const items = spec.annotations
     .map((a, i) => ({ a, i, target: body.shapes.find((s) => s.id === a.target) }))
     .sort(
       (p, q) =>
+        Number(p.a.kind === 'risk') - Number(q.a.kind === 'risk') ||
         (p.target?.y ?? 0) - (q.target?.y ?? 0) ||
         (p.target?.x ?? 0) - (q.target?.x ?? 0) ||
         p.i - q.i,
@@ -695,7 +676,7 @@ function accounting(spec: Extract<DiagramSpec, { type: 'accounting' }>): Body {
   return sideAnnotations(spec, { shapes, arrows, width, height: Math.max(y, fy) });
 }
 
-function sequence(spec: Extract<DiagramSpec, { type: 'sequence' }>): Body {
+function sequence(spec: Extract<DiagramSpec, { type: 'sequence' | 'flow' }>): Body {
   const shapes: Shape[] = [];
   const arrows: Arrow[] = [];
   const colGap = 90;
@@ -823,6 +804,7 @@ export function layoutDiagram(spec: DiagramSpec): Scene {
       body = accounting(spec);
       break;
     case 'sequence':
+    case 'flow':
       body = sequence(spec);
       break;
   }

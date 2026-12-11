@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Invariant, InvariantsFile, ProtocolModel } from '../types/index.js';
+import type { Guide, Invariant, InvariantsFile, ProtocolModel } from '../types/index.js';
 
 export function modelDir(outputDir: string): string {
   return path.join(outputDir, 'model');
@@ -28,6 +28,101 @@ function writeJsonAtomic(file: string, data: unknown): void {
 
 export function readProtocolModel(outputDir: string): ProtocolModel | null {
   return readJson<ProtocolModel>(path.join(modelDir(outputDir), 'protocol.json'));
+}
+
+/**
+ * The plain-English guide the Model page reads as chapters (`guide.json`, written by
+ * /explain-protocol or /init-audit). Not report-facing. Missing fields get their defaults
+ * here, since this module stays free of zod; `hex model validate` does the schema check.
+ */
+export function readGuide(outputDir: string): Guide | null {
+  const raw = readJson<Partial<Guide>>(path.join(modelDir(outputDir), 'guide.json'));
+  if (!raw || typeof raw !== 'object') return null;
+  const ex = raw.example;
+  return {
+    generated_at: raw.generated_at ?? '',
+    pitch: raw.pitch ?? '',
+    chapters: raw.chapters ?? {},
+    pages: raw.pages ?? {},
+    glossary: (raw.glossary ?? []).filter((g) => g && g.term && g.plain),
+    example:
+      ex && Array.isArray(ex.steps) && Array.isArray(ex.quantities)
+        ? {
+            title: ex.title ?? '',
+            setup: ex.setup ?? '',
+            quantities: ex.quantities,
+            steps: ex.steps.map((st) => ({ ...st, state: st.state ?? {} })),
+          }
+        : undefined,
+  };
+}
+
+/** Model page sections a guide page lead can be keyed to (`s:<id>`). */
+export const MODEL_SECTIONS = [
+  'overview',
+  'actors',
+  'assets',
+  'privileges',
+  'trust',
+  'dependencies',
+  'accounting',
+  'invariants',
+  'spec',
+] as const;
+
+/**
+ * Cross-checks a schema-valid guide against the audit: example steps cite real functions,
+ * page leads name real pages, terms are introduced before a later chapter needs them.
+ * Dashes are warnings (the writing style bans them; they never block the page).
+ */
+export function checkGuide(
+  guide: Guide,
+  ctx: { fnIds: Set<string> | null; diagrams: Set<string> },
+): { problems: string[]; warnings: string[] } {
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  guide.example?.steps.forEach((st, i) => {
+    if (st.ref && ctx.fnIds && !ctx.fnIds.has(st.ref))
+      problems.push(
+        `guide.json example step ${i + 1}: unknown function id "${st.ref}" (see \`hex facts query function <name>\`)`,
+      );
+    const known = new Set(guide.example!.quantities.map((q) => q.id));
+    for (const k of Object.keys(st.state))
+      if (!known.has(k)) problems.push(`guide.json example step ${i + 1}: unknown quantity "${k}"`);
+  });
+  for (const key of Object.keys(guide.pages)) {
+    const [kind, id] = [key.slice(0, 2), key.slice(2)];
+    if (kind === 'd:' && !ctx.diagrams.has(id))
+      problems.push(`guide.json pages: no diagram named "${id}" (key "${key}")`);
+    else if (kind === 's:' && !(MODEL_SECTIONS as readonly string[]).includes(id))
+      problems.push(
+        `guide.json pages: no section "${id}" (key "${key}"; one of ${MODEL_SECTIONS.join(', ')})`,
+      );
+    else if (kind !== 'd:' && kind !== 's:')
+      problems.push(`guide.json pages: key "${key}" must start with d: or s:`);
+  }
+  const seen = new Map<string, number>();
+  guide.glossary.forEach((g) => {
+    const k = g.term.toLowerCase();
+    seen.set(k, (seen.get(k) ?? 0) + 1);
+  });
+  for (const [k, n] of seen)
+    if (n > 1) problems.push(`guide.json glossary: "${k}" appears ${n} times`);
+  const texts: Array<[string, string]> = [
+    ['pitch', guide.pitch],
+    ...Object.entries(guide.chapters).map(
+      ([c, v]) => [`chapters.${c}`, v?.body ?? ''] as [string, string],
+    ),
+    ...Object.entries(guide.pages).map(([k, v]) => [`pages.${k}`, v] as [string, string]),
+    ...guide.glossary.map((g) => [`glossary "${g.term}"`, g.plain] as [string, string]),
+    ...(guide.example?.steps ?? []).map(
+      (st, i) => [`example step ${i + 1}`, st.text] as [string, string],
+    ),
+  ];
+  for (const [where, text] of texts)
+    if (/[\u2013\u2014]/.test(text))
+      warnings.push(`guide.json ${where}: contains an em or en dash`);
+  return { problems, warnings };
 }
 
 const invariantsPath = (outputDir: string) => path.join(modelDir(outputDir), 'invariants.json');

@@ -17,6 +17,7 @@ Every node or edge that stands for a function carries `ref`: the exact facts id 
 - **accounting**: one diagram per conservation law from `accounting`: the `equation`, its `terms`, and `updates` (function → term, `increase` / `decrease` / `set`). Include updaters that *should* exist but do not (`function: "direct token transfer"`): that is usually the bug.
 - **state-machine**: one per lifecycle entity from `state_machines`: `states` (mark terminal ones) and `transitions` (`label` = function, `guard` = condition). Annotate transitions that are missing or unguarded.
 - **sequence**: one per entry in `risky_flows` (at most four): `participants` (actor / contract / external) and ordered `messages` with `kind` (`call`, `callback`, `oracle`, `transfer`, `state`) and `note` where something can go wrong (reentrancy window, stale price, unchecked return).
+- **flow**: the main user journey when everything goes right (for a vault: deposit, then withdraw), drawn like a sequence. It is the first picture a newcomer sees of how the protocol moves, so it shows the normal mechanism and nothing else. Use the same `participants` and `messages` as a sequence, and put a `note` on the messages that change the books ("shares up by `amount`", "price = balance / shares"). No `risk` annotations. Draw at most two (one per major journey). Name them `flow-<journey>`. The takeaway says what the journey does to the user's position, not what can go wrong.
 
 **(differential)** Prefer the impacted flows and changed state; changed functions are highlighted automatically.
 
@@ -27,7 +28,7 @@ Write each diagram to `.hex/model/diagrams/<name>.spec.json` (`name` in kebab-ca
 ```json
 {
   "name": "custody",
-  "type": "custody | privilege | accounting | state-machine | sequence",
+  "type": "custody | privilege | accounting | state-machine | sequence | flow",
   "title": "Where the money sits",
   "takeaway": "All deposits sit in Vault; only withdraw and the owner-only sweep move them out.",
   "annotations": [{ "target": "<node id>", "text": "…", "kind": "risk" }],
@@ -43,6 +44,6 @@ Other views use their own fields instead of `actors` / `holdings` / `moves`:
 - **privilege**: `actors[{id,label}]`, `powers[{id,label,ref,worst_case}]`, `grants[{actor,power}]`
 - **accounting**: `equation`, `terms[{id,label}]`, `updates[{term,function,ref,direction}]`
 - **state-machine**: `entity`, `states[{id,label,terminal}]`, `transitions[{from,to,label,ref,guard}]`
-- **sequence**: `participants[{id,label,kind,ref}]`, `messages[{from,to,label,kind,ref,note}]`
+- **sequence** and **flow**: `participants[{id,label,kind,ref}]`, `messages[{from,to,label,kind,ref,note}]`
 
 Keep labels short (≤ 28 characters per line). The orchestrator runs `npx --no-install hex diagram build`; fix any validation error it sends back.

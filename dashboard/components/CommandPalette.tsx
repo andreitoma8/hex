@@ -8,7 +8,7 @@ import { Kbd } from './ui/Kbd';
 import { cn } from '@/lib/cn';
 
 interface Entry {
-  kind: 'page' | 'function' | 'contract' | 'card' | 'invariant' | 'diagram';
+  kind: 'page' | 'function' | 'contract' | 'card' | 'invariant' | 'diagram' | 'chapter';
   label: string;
   detail?: string;
   href: string;
@@ -21,6 +21,7 @@ const KIND_LABEL: Record<Entry['kind'], string> = {
   card: 'Card',
   invariant: 'Invariant',
   diagram: 'Diagram',
+  chapter: 'Chapter',
 };
 
 function score(e: Entry, words: string[]): number {
@@ -38,7 +39,7 @@ function score(e: Entry, words: string[]): number {
 }
 
 /**
- * ⌘K: jump to a page, contract, function, card, invariant or diagram. Enter
+ * ⌘K: jump to a page, Model chapter, contract, function, card, invariant or diagram. Enter
  * navigates and selects the item on its page.
  */
 export function CommandPalette({ showChanges }: { showChanges: boolean }) {
@@ -96,7 +97,9 @@ export function CommandPalette({ showChanges }: { showChanges: boolean }) {
     if (!words.length)
       return [
         ...pages,
-        ...entries.filter((e) => e.kind === 'diagram' || e.kind === 'contract'),
+        ...entries.filter(
+          (e) => e.kind === 'chapter' || e.kind === 'diagram' || e.kind === 'contract',
+        ),
       ].slice(0, 30);
     return [...pages, ...entries]
       .map((e) => ({ e, s: score(e, words) }))

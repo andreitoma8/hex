@@ -5,11 +5,16 @@
  * Client-only (loaded through next/dynamic with ssr:false). Edits are saved
  * ~800ms after the last change; selecting an element reports its
  * `customData.hexRef` so the page can show it in the inspector.
+ *
+ * `hideNodes` shows the scene without some nodes (a first read holds the risk notes
+ * back). Hidden elements are merged back on every save and export, so they are never
+ * lost and the report figure always has them (lib/diagram-filter.ts).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Excalidraw, exportToBlob, getSceneVersion } from '@excalidraw/excalidraw';
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
 import '@excalidraw/excalidraw/index.css';
+import { hiddenIds, mergeHidden } from '@/lib/diagram-filter';
 
 declare global {
   interface Window {
@@ -73,10 +78,13 @@ function selectionOf(ids: string[], elements: readonly El[]): CanvasSelection | 
   return null;
 }
 
+const NONE: string[] = [];
+
 export default function DiagramCanvas({
   name,
   mtime,
   theme,
+  hideNodes = NONE,
   onSelect,
   onSaved,
   onReady,
@@ -85,6 +93,8 @@ export default function DiagramCanvas({
   /** mtime of the scene on disk (server props); a change we did not write reloads the canvas. */
   mtime: number;
   theme: 'light' | 'dark';
+  /** Spec node ids to leave off the canvas (`note-<i>`, `takeaway`). */
+  hideNodes?: string[];
   onSelect: (s: CanvasSelection | null) => void;
   onSaved: (state: 'saving' | 'saved' | 'error') => void;
   onReady: (h: CanvasHandle | null) => void;
@@ -99,6 +109,27 @@ export default function DiagramCanvas({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selKey = useRef('');
   const pending = useRef<{ elements: readonly El[]; files: Record<string, unknown> } | null>(null);
+  // The whole scene as last loaded or saved; the canvas may show only part of it.
+  const full = useRef<El[]>([]);
+  const hidden = useRef<Set<string>>(new Set());
+  const hideKey = hideNodes.join(',');
+  const hideRef = useRef(hideNodes);
+  hideRef.current = hideNodes;
+
+  /** Put the full scene on the canvas, minus whatever is hidden now. */
+  const present = useCallback((base: Omit<Loaded, 'elements'>) => {
+    hidden.current = hideRef.current.length ? hiddenIds(full.current, hideRef.current) : new Set();
+    baseline.current = null;
+    selKey.current = '';
+    setLoaded({ ...base, elements: full.current.filter((e) => !hidden.current.has(e.id)) });
+    setNonce((n) => n + 1);
+  }, []);
+
+  /** The full scene with the canvas's current (visible) elements merged in. */
+  const withHidden = (visible: readonly El[]): El[] =>
+    hidden.current.size
+      ? mergeHidden(full.current, visible, hidden.current)
+      : visible.filter((e) => !e.isDeleted);
 
   const load = useCallback(async () => {
     setError(null);
@@ -111,18 +142,15 @@ export default function DiagramCanvas({
       };
       if (!res.ok || !data.scene) throw new Error(data.error ?? 'Could not load the diagram');
       knownMtime.current = data.mtime ?? 0;
-      baseline.current = null;
-      selKey.current = '';
-      setLoaded({
-        elements: data.scene.elements ?? [],
+      full.current = data.scene.elements ?? [];
+      present({
         appState: { viewBackgroundColor: '#ffffff', ...(data.scene.appState ?? {}) },
         files: (data.scene.files as Record<string, unknown>) ?? {},
       });
-      setNonce((n) => n + 1);
     } catch (err) {
       setError((err as Error).message);
     }
-  }, [name]);
+  }, [name, present]);
 
   // Load on mount / when switching diagrams.
   useEffect(() => {
@@ -146,13 +174,15 @@ export default function DiagramCanvas({
     pending.current = null;
     saving.current = true;
     onSaved('saving');
+    const elements = withHidden(p.elements);
+    full.current = elements;
     try {
       const appState = api.current?.getAppState();
       const res = await fetch(`/api/diagrams/${encodeURIComponent(name)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          elements: p.elements.filter((e) => !e.isDeleted),
+          elements,
           appState: {
             viewBackgroundColor: appState?.viewBackgroundColor ?? '#ffffff',
             gridSize: appState?.gridSize ?? null,
@@ -169,7 +199,20 @@ export default function DiagramCanvas({
     } finally {
       saving.current = false;
     }
-  }, [name, onSaved]);
+  }, [name, onSaved]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Hiding or showing nodes: save what is pending, then redraw from the full scene.
+  const firstHide = useRef(true);
+  useEffect(() => {
+    if (firstHide.current) {
+      firstHide.current = false;
+      return;
+    }
+    if (!loaded) return;
+    if (timer.current) clearTimeout(timer.current);
+    const { appState, files } = loaded;
+    void flush().then(() => present({ appState, files }));
+  }, [hideKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     onReady({
@@ -177,7 +220,9 @@ export default function DiagramCanvas({
         const a = api.current;
         if (!a) throw new Error('Canvas not ready');
         return exportToBlob({
-          elements: a.getSceneElements(),
+          // The report figure is the whole diagram, hidden notes included.
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          elements: withHidden(a.getSceneElements() as readonly El[]) as any,
           appState: {
             ...a.getAppState(),
             exportBackground: true,

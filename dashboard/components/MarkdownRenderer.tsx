@@ -1,10 +1,22 @@
 'use client';
 
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import type { PluggableList } from 'unified';
 
 /** Long-form markdown (overviews, descriptions) in the dashboard's reading style. */
-export function MarkdownRenderer({ content, className }: { content: string; className?: string }) {
+export function MarkdownRenderer({
+  content,
+  className,
+  plugins,
+  components,
+}: {
+  content: string;
+  className?: string;
+  /** Extra remark plugins (the guide's glossary marks terms). */
+  plugins?: PluggableList;
+  components?: Components;
+}) {
   return (
     <div
       className={`prose max-w-none text-body
@@ -22,7 +34,9 @@ export function MarkdownRenderer({ content, className }: { content: string; clas
         prose-li:text-text-secondary prose-li:marker:text-text-tertiary
         ${className ?? ''}`}
     >
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm, ...(plugins ?? [])]} components={components}>
+        {content}
+      </ReactMarkdown>
     </div>
   );
 }
@@ -46,11 +60,20 @@ export function escapeBlockMarkers(text: string): string {
  * Inline markdown for short strings (lead text, bullets, model claims).
  * Renders without a block <p> wrapper so it sits inline.
  */
-export function InlineMarkdown({ children }: { children: string }) {
+export function InlineMarkdown({
+  children,
+  plugins,
+  components,
+}: {
+  children: string;
+  plugins?: PluggableList;
+  components?: Components;
+}) {
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={[remarkGfm, ...(plugins ?? [])]}
       components={{
+        ...components,
         p: ({ children }) => <>{children}</>,
         code: ({ children }) => (
           <code className="rounded bg-surface-2 px-1 py-px font-mono text-[0.86em] text-text-primary">

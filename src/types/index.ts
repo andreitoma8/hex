@@ -37,6 +37,8 @@ import {
   DiagramIndexEntrySchema,
   FixReviewSchema,
   FixReviewCardSchema,
+  GuideSchema,
+  GuideChapterIdSchema,
 } from '../core/schema.js';
 
 export type Config = z.infer<typeof ConfigSchema>;
@@ -77,3 +79,5 @@ export type DiagramSpec = z.infer<typeof DiagramSpecSchema>;
 export type DiagramIndexEntry = z.infer<typeof DiagramIndexEntrySchema>;
 export type FixReview = z.infer<typeof FixReviewSchema>;
 export type FixReviewCard = z.infer<typeof FixReviewCardSchema>;
+export type Guide = z.infer<typeof GuideSchema>;
+export type GuideChapterId = z.infer<typeof GuideChapterIdSchema>;

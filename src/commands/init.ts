@@ -330,7 +330,8 @@ Not all files exist initially — they are created as you run skills and CLI com
 
 Skills are in \`.claude/skills/\` and auto-discovered by Claude Code. Type \`/\` to list them.
 
-1. \`/init-audit\` — Safety gate, exact facts, then agents build and verify the protocol model, invariants, conformance and diagrams
+1. \`/init-audit\` — Safety gate, exact facts, then agents build and verify the protocol model, invariants, conformance, diagrams and the plain-English guide
+   - \`/explain-protocol\` — (Re)write only the Model page's plain-English guide and normal-flow diagram
 2. \`/ai-audit\` — 12 parallel attacker agents; findings land on the board (pre-validated), leads in notes
 3. \`/write-finding\` — Record a manual issue as a Potential card
 4. \`/validate-finding\` / \`/validate-all-findings\` — Validate cards; PoC by default

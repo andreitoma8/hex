@@ -16,7 +16,7 @@ The topology follows one rule: **silo where independence is the point, share whe
 - **Discovery is siloed.** Each contract reader sees only its own cluster plus the exact facts. Readers do not see each other's notes, so one reader's framing cannot anchor another's. The docs extractor reads documentation only and never code, so a gap between what the docs promise and what the code does shows up as a mismatch instead of being explained away.
 - **Synthesis is shared.** One synthesizer reads every draft and the facts and writes one consistent model.
 - **Verification is siloed again.** Skeptics get the claims and the code, but not the synthesizer's reasoning, so they check what the code does rather than whether the argument sounds right.
-- **Diagrams are shared.** Composers draw from the verified model.
+- **Diagrams and the guide are shared.** Composers draw from the verified model; the guide writer explains it in plain words, chapter by chapter.
 
 Agents never message each other. They communicate through files under `.hex/model/` (drafts, verdicts, specs), and they answer exact cross-contract questions ("who calls X?", "who writes Y?", "which entry points reach Z?") with `npx --no-install hex facts query …` instead of guessing or asking another agent.
 
@@ -125,15 +125,17 @@ npx --no-install hex model apply-verdicts
 
 It marks each claim `verified` or `contested` (any contesting skeptic wins), and records verdicts on invariant ids on the invariant itself (`verification`). Contested claims and invariants stay with the skeptic's note; the dashboard shows them, so the auditor sees where the system is not what it seems before accepting anything. Leads that skeptics raise go to the contract notes with `npx --no-install hex note lead <Contract> --text "<…>" --source init-audit --source-ref skeptic-<group>-<claim_id>`; skip leads that repeat one already in `npx --no-install hex note show <Contract>` (skeptics work in silos, so they often rediscover the same bug).
 
-## Phase 4 — Diagrams (shared, parallel)
+## Phase 4 — Diagrams and guide (shared)
 
-Spawn one diagram composer per view that has material in the verified model (`references/agents/diagram-composer.md`, with `{view}` set to `custody`, `privilege`, `accounting`, `state-machine` or `sequence`). In **one message**. Each writes `.hex/model/diagrams/<name>.spec.json`. Then:
+Spawn one diagram composer per view that has material in the verified model (`references/agents/diagram-composer.md`, with `{view}` set to `flow`, `custody`, `privilege`, `accounting`, `state-machine` or `sequence`). Always include `flow`, the normal user journey. In **one message**. Each writes `.hex/model/diagrams/<name>.spec.json`. Then:
 
 ```bash
 npx --no-install hex diagram build
 ```
 
 If a spec is invalid, send the error to its composer and rebuild. **(differential)** Composers draw the impacted flows and changed state; `hex diagram build` highlights changed functions automatically.
+
+Then spawn **one** guide writer (`references/agents/guide-writer.md`). It needs the built diagram names. It writes `.hex/model/guide.json`, the plain-English chapters the Model page opens with, and runs `npx --no-install hex model validate` until the guide passes. **(differential)** The guide still explains the whole protocol at head; changed parts need no special framing.
 
 ## Phase 5 — Cards, summary, dashboard (orchestrator)
 

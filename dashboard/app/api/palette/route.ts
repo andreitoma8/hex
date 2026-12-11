@@ -2,12 +2,14 @@ import { NextResponse } from 'next/server';
 import { buildBoard } from '@/lib/server/board';
 import { readIndex } from '@/lib/server/diagrams';
 import { outDir, readFacts } from '@/lib/server/workspace';
-import { readInvariants } from '../../../../src/core/model';
+import { readJsonFile, readMarkdownFile } from '@/lib/data';
+import { buildToc, chapterHasText, contestedClaims, modelSections } from '@/lib/guide';
+import { readGuide, readInvariants, readProtocolModel } from '../../../../src/core/model';
 
 export const dynamic = 'force-dynamic';
 
 export interface PaletteEntry {
-  kind: 'function' | 'contract' | 'card' | 'invariant' | 'diagram';
+  kind: 'function' | 'contract' | 'card' | 'invariant' | 'diagram' | 'chapter';
   label: string;
   detail?: string;
   href: string;
@@ -48,7 +50,30 @@ export async function GET() {
       href: `/issues?card=${encodeURIComponent(c.id)}`,
     });
   }
-  for (const i of readInvariants(outDir()).invariants) {
+  // The Model page's chapters, as the page itself would list them.
+  const model = readProtocolModel(outDir());
+  const invariants = readInvariants(outDir()).invariants;
+  const guide = readGuide(outDir());
+  const contested = contestedClaims(model, invariants).length;
+  const toc = buildToc({
+    diagrams: readIndex(),
+    sections: modelSections({
+      model,
+      invariants: invariants.length,
+      spec: readJsonFile<{ items?: unknown[] }>('spec-conformance.json')?.items?.length ?? 0,
+      hasOverview: Boolean(readMarkdownFile('overview.md')?.trim()),
+    }),
+    hasText: (id) => chapterHasText(id, { guide, summary: model?.summary ?? '', contested }),
+  });
+  for (const c of toc) {
+    entries.push({
+      kind: 'chapter',
+      label: c.title,
+      detail: `Model · chapter ${c.number}`,
+      href: `/model?c=${c.id}`,
+    });
+  }
+  for (const i of invariants) {
     entries.push({
       kind: 'invariant',
       label: i.statement,

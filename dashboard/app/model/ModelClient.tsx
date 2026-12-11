@@ -7,15 +7,17 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { ScrollArea, SplitView, Toolbar } from '@/components/ui/SplitView';
 import { Inspector, InspectorSection } from '@/components/ui/Inspector';
-import { ListGroupLabel, ListRow } from '@/components/ui/ListRow';
+import { ListRow } from '@/components/ui/ListRow';
 import { Dot, SeverityDot } from '@/components/ui/SeverityDot';
 import { StateGlyph, STATE_LABEL } from '@/components/ui/StateGlyph';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useToast } from '@/components/ui/Toast';
 import { IconCheck } from '@/components/ui/Icons';
 import { CodeReference } from '@/components/CodeReference';
 import { InlineMarkdown, MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { GlossaryProvider, GuideText } from '@/components/GuideText';
 import { Kbd } from '@/components/ui/Kbd';
 import { splitOverview } from '@/lib/overview';
 import type { CanvasHandle, CanvasSelection } from '@/components/DiagramCanvas';
@@ -24,9 +26,23 @@ import { setFocus } from '@/lib/focus';
 import { replaceQuery } from '@/lib/url';
 import { sendJson } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import {
+  SECTION_LABEL,
+  chapterOfView,
+  readingOrder,
+  viewKeyOf,
+  type Contested,
+  type SectionId,
+  type TocChapter,
+  type View,
+} from '@/lib/guide';
+import { READ_AFTER_MS, useReadPages } from '@/lib/read-progress';
+import { ChapterView, ReadDot } from './ChapterView';
 import type {
   CardRef,
   DiagramIndexEntry,
+  Guide,
+  GuideChapterId,
   Invariant,
   ProtocolModel,
   ReviewState,
@@ -43,6 +59,8 @@ const DiagramCanvas = dynamic(() => import('@/components/DiagramCanvas'), {
 
 export interface DiagramEntry extends DiagramIndexEntry {
   mtime: number;
+  /** Scene node ids of the spec's risk annotations (`note-<i>`). */
+  risks: string[];
 }
 
 export interface FnInfo {
@@ -80,44 +98,14 @@ export interface SpecItem {
   confidence?: string;
 }
 
-type SectionId =
-  | 'actors'
-  | 'assets'
-  | 'privileges'
-  | 'trust'
-  | 'dependencies'
-  | 'accounting'
-  | 'invariants'
-  | 'spec';
-
-type View =
-  | { kind: 'overview' }
-  | { kind: 'diagram'; name: string }
-  | { kind: 'section'; id: SectionId };
-
-const viewKeyOf = (v: View) =>
-  v.kind === 'overview' ? 'o' : v.kind === 'diagram' ? `d:${v.name}` : `s:${v.id}`;
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 interface Evidence {
   file: string;
   line_start: number;
   line_end?: number;
 }
 
-const SECTION_LABEL: Record<SectionId, string> = {
-  actors: 'Actors',
-  assets: 'Assets',
-  privileges: 'Privileges',
-  trust: 'Trust',
-  dependencies: 'Dependencies',
-  accounting: 'Accounting',
-  invariants: 'Invariants',
-  spec: 'Spec',
-};
-
 const SECTION_HINT: Record<SectionId, string> = {
+  overview: 'The same system in auditor’s terms: what the report’s System Overview is built from.',
   actors: 'Who interacts with the protocol, and how far each is trusted.',
   assets: 'What holds value, where it sits, and which functions move it.',
   privileges: 'What each privileged role can do, at worst.',
@@ -128,6 +116,10 @@ const SECTION_HINT: Record<SectionId, string> = {
     'Properties that must always hold. Accept the ones you agree with; they feed /ai-audit and the fuzzer.',
   spec: 'How the code measures up against its documentation and standards.',
 };
+
+type SectionInfo = { id: SectionId; label: string; count: number | null };
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const CLAIM: Record<string, { label: string; color: string }> = {
   verified: { label: 'Verified', color: 'var(--success)' },
@@ -170,6 +162,10 @@ function ClaimStatus({ status }: { status?: string }) {
 
 export function ModelClient({
   model,
+  guide,
+  toc,
+  sections,
+  contested,
   overview,
   projectName,
   invariants,
@@ -182,6 +178,10 @@ export function ModelClient({
   cardsByFn,
 }: {
   model: ProtocolModel | null;
+  guide: Guide | null;
+  toc: TocChapter[];
+  sections: SectionInfo[];
+  contested: Contested[];
   overview: string | null;
   projectName: string;
   invariants: Invariant[];
@@ -198,87 +198,84 @@ export function ModelClient({
   const toast = useToast();
   const { resolvedTheme } = useTheme();
   const theme: 'light' | 'dark' = resolvedTheme === 'light' ? 'light' : 'dark';
+  const progress = useReadPages(projectName);
 
-  // ── Sections present ──
-  const sections = useMemo(() => {
-    const out: Array<{ id: SectionId; count: number }> = [];
-    const m = model;
-    if (m) {
-      out.push({ id: 'actors', count: m.actors.length });
-      out.push({ id: 'assets', count: m.assets.length });
-      out.push({ id: 'privileges', count: m.privileges.length });
-      out.push({ id: 'trust', count: m.trust_assumptions.length });
-      out.push({ id: 'dependencies', count: m.external_dependencies.length });
-      out.push({ id: 'accounting', count: m.accounting.length });
-    }
-    out.push({ id: 'invariants', count: invariants.length });
-    if (spec?.length) out.push({ id: 'spec', count: spec.length });
-    return out;
-  }, [model, invariants, spec]);
-
-  // The overview is where a newly initialized audit starts: what the protocol does, then the
-  // diagrams and sections.
-  const intro = useMemo(
-    () => (overview?.trim() ? splitOverview(overview, projectName) : null),
+  // ── The contents: chapters in depth order, each page inside one ──
+  const order = useMemo(() => readingOrder(toc), [toc]);
+  const typeOf = useCallback(
+    (name: string) => diagrams.find((d) => d.name === name)?.type ?? '',
+    [diagrams],
+  );
+  const chapterOf = (v: View): TocChapter | undefined =>
+    toc.find((c) => c.id === chapterOfView(v, typeOf));
+  const overviewBody = useMemo(
+    () => (overview?.trim() ? splitOverview(overview, projectName).body : ''),
     [overview, projectName],
   );
-  const hasOverview = Boolean(intro || model?.summary?.trim());
 
-  const viewFromParams = useCallback((): View => {
+  /** The page the URL names, or null: then the reader lands where they left off. */
+  const viewFromParams = useCallback((): View | null => {
+    const c = params.get('c');
+    if (c && toc.some((x) => x.id === c)) return { kind: 'chapter', id: c as GuideChapterId };
     const d = params.get('d');
     if (d && diagrams.some((x) => x.name === d)) return { kind: 'diagram', name: d };
     const s = params.get('s');
-    if (s === 'overview' && hasOverview) return { kind: 'overview' };
     if (s && sections.some((x) => x.id === s)) return { kind: 'section', id: s as SectionId };
-    if (hasOverview) return { kind: 'overview' };
-    if (diagrams[0]) return { kind: 'diagram', name: diagrams[0].name };
-    return { kind: 'section', id: sections[0]?.id ?? 'invariants' };
-  }, [params, diagrams, sections, hasOverview]);
+    return null;
+  }, [params, toc, diagrams, sections]);
 
-  const [view, setView] = useState<View>(viewFromParams);
+  const [view, setView] = useState<View | null>(viewFromParams);
   const [item, setItem] = useState<string | null>(() => params.get('id'));
   const [canvasSel, setCanvasSel] = useState<CanvasSelection | null>(null);
 
+  // First unread page in reading order; when everything is read, the last page visited.
   useEffect(() => {
-    if (params.get('d') || params.get('s')) {
-      setView(viewFromParams());
-      setItem(params.get('id'));
+    if (!progress.ready || view) return;
+    const target =
+      order.find((p) => !progress.read.has(p.key)) ??
+      order.find((p) => p.key === progress.last) ??
+      order[0];
+    if (target) setView(target.view);
+  }, [progress.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (params.get('c') || params.get('d') || params.get('s')) {
+      const v = viewFromParams();
+      if (v) {
+        setView(v);
+        setItem(params.get('id'));
+      }
     }
   }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const viewKey = viewKeyOf(view);
+  const viewKey = view ? viewKeyOf(view) : '';
   useEffect(() => {
-    if (view.kind === 'overview') replaceQuery({ s: 'overview', d: null, id: null });
-    else if (view.kind === 'diagram') replaceQuery({ d: view.name, s: null, id: null });
-    else replaceQuery({ s: view.id, d: null, id: item });
+    if (!view) return;
+    if (view.kind === 'chapter') replaceQuery({ c: view.id, d: null, s: null, id: null });
+    else if (view.kind === 'diagram') replaceQuery({ d: view.name, c: null, s: null, id: null });
+    else replaceQuery({ s: view.id, c: null, d: null, id: item });
   }, [viewKey, item]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const open = (v: View) => {
+  // A page counts as read once it has been open for a moment.
+  useEffect(() => {
+    if (!viewKey) return;
+    progress.markVisited(viewKey);
+    const t = setTimeout(() => progress.markRead(viewKey), READ_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const open = (v: View, it: string | null = null) => {
     setView(v);
-    setItem(null);
+    setItem(it);
     setCanvasSel(null);
   };
 
-  // ── Ordered list for j/k ──
-  const order: View[] = useMemo(
-    () => [
-      ...(hasOverview ? [{ kind: 'overview' as const }] : []),
-      ...diagrams.map((d) => ({ kind: 'diagram' as const, name: d.name })),
-      ...sections.map((s) => ({ kind: 'section' as const, id: s.id })),
-    ],
-    [diagrams, sections, hasOverview],
-  );
+  const at = order.findIndex((p) => p.key === viewKey);
+  const next = at >= 0 ? (order[at + 1] ?? null) : null;
+  const prev = at > 0 ? order[at - 1] : null;
   useHotkeys({
-    j: () => {
-      const i = order.findIndex((v) => viewKeyOf(v) === viewKey);
-      const next = order[Math.min(order.length - 1, i + 1)];
-      if (next) open(next);
-    },
-    k: () => {
-      const i = order.findIndex((v) => viewKeyOf(v) === viewKey);
-      const next = order[Math.max(0, i - 1)];
-      if (next) open(next);
-    },
+    j: () => next && open(next.view),
+    k: () => prev && open(prev.view),
     Escape: () => {
       setItem(null);
       setCanvasSel(null);
@@ -321,7 +318,7 @@ export function ModelClient({
 
   // ── Focus bridge ──
   useEffect(() => {
-    if (view.kind !== 'diagram' || !canvasSel) return;
+    if (view?.kind !== 'diagram' || !canvasSel) return;
     const ref = canvasSel.ref ?? canvasSel.node ?? '';
     if (!ref) return;
     const fn = resolveFn(ref, fns);
@@ -333,7 +330,7 @@ export function ModelClient({
     });
   }, [canvasSel]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (view.kind !== 'section' || !item) return;
+    if (view?.kind !== 'section' || !item) return;
     if (view.id === 'invariants') {
       const inv = invariants.find((i) => i.id === item);
       if (inv) setFocus({ ref: inv.id, kind: 'invariant', label: inv.statement });
@@ -351,24 +348,32 @@ export function ModelClient({
   }, [viewKey, item]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const diagram =
-    view.kind === 'diagram' ? (diagrams.find((d) => d.name === view.name) ?? null) : null;
+    view?.kind === 'diagram' ? (diagrams.find((d) => d.name === view.name) ?? null) : null;
+
+  /** The guide's plain lead for a page, else the section hint or the diagram takeaway. */
+  const leadOf = useCallback(
+    (key: string): string | undefined => {
+      const g = guide?.pages[key]?.trim();
+      if (g) return g;
+      if (key.startsWith('s:')) return SECTION_HINT[key.slice(2) as SectionId];
+      return diagrams.find((d) => `d:${d.name}` === key)?.takeaway;
+    },
+    [guide, diagrams],
+  );
 
   // ── Inspector ──
   let inspector: React.ReactNode;
   const ctx = { model, invariants: invs, fns, contracts, states, cards, cardsByFn, spec };
-  if (view.kind === 'diagram' && canvasSel) {
+  if (view?.kind === 'diagram' && canvasSel) {
     inspector = (
       <EntityInspector
         sel={canvasSel}
         ctx={ctx}
         onClose={() => setCanvasSel(null)}
-        onOpenSection={(id, it) => {
-          setView({ kind: 'section', id });
-          setItem(it);
-        }}
+        onOpenSection={(id, it) => open({ kind: 'section', id }, it)}
       />
     );
-  } else if (view.kind === 'section' && item !== null) {
+  } else if (view?.kind === 'section' && item !== null) {
     inspector = (
       <ItemInspector
         section={view.id}
@@ -380,158 +385,158 @@ export function ModelClient({
     );
   }
 
+  const read = progress.read;
   const list = (
-    <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6 pt-1">
-      {hasOverview && (
-        <ListRow
-          dense
-          className="mt-2"
-          selected={view.kind === 'overview'}
-          onClick={() => open({ kind: 'overview' })}
-          title="Overview"
-        />
-      )}
-      {diagrams.length > 0 && <ListGroupLabel>Diagrams</ListGroupLabel>}
-      {diagrams.map((d) => (
-        <ListRow
-          key={d.name}
-          dense
-          selected={view.kind === 'diagram' && view.name === d.name}
-          onClick={() => open({ kind: 'diagram', name: d.name })}
-          title={d.title}
-          trailing={
-            d.stale ? (
-              <Dot color="var(--medium)" title="The model changed since you edited this diagram" />
-            ) : d.in_report ? (
-              <span title="In the report">
-                <IconCheck className="h-3.5 w-3.5" />
-              </span>
-            ) : d.edited ? (
-              'Edited'
-            ) : undefined
-          }
-        />
-      ))}
-      <ListGroupLabel>Protocol</ListGroupLabel>
-      {sections.map((s) => (
-        <ListRow
-          key={s.id}
-          dense
-          selected={view.kind === 'section' && view.id === s.id}
-          onClick={() => open({ kind: 'section', id: s.id })}
-          title={SECTION_LABEL[s.id]}
-          titleClassName={s.count === 0 ? 'text-text-tertiary' : undefined}
-          trailing={<span className="tabular-nums">{s.count}</span>}
-        />
-      ))}
-    </div>
-  );
-
-  return (
-    <SplitView
-      toolbar={
-        <Toolbar
-          title="Model"
-          meta={[
-            projectName,
-            plural(diagrams.length, 'diagram'),
-            plural(invariants.length, 'invariant'),
-          ].join(' · ')}
-        />
-      }
-      list={list}
-      listWidth={248}
-      inspector={inspector}
-      inspectorFloating={view.kind === 'diagram'}
-    >
-      {view.kind === 'overview' ? (
-        <OverviewView
-          title={intro?.title ?? projectName}
-          body={intro?.body ?? null}
-          summary={model?.summary ?? ''}
-          start={
-            diagrams[0]
-              ? {
-                  label: `Start with ${diagrams[0].title}`,
-                  view: { kind: 'diagram', name: diagrams[0].name },
-                }
-              : sections[0]
-                ? {
-                    label: `Start with ${SECTION_LABEL[sections[0].id]}`,
-                    view: { kind: 'section', id: sections[0].id },
+    <nav aria-label="Chapters" className="min-h-0 flex-1 overflow-y-auto px-2 pb-6 pt-2">
+      {toc.map((c) => {
+        const keys = [c.key, ...c.pages.map((p) => p.key)];
+        const done = keys.filter((k) => read.has(k)).length;
+        return (
+          <div key={c.id} className="mb-2">
+            <ListRow
+              selected={viewKey === c.key}
+              onClick={() => open(c.view)}
+              leading={
+                <span className="w-3.5 text-right text-caption tabular-nums text-text-tertiary">
+                  {c.number}
+                </span>
+              }
+              title={c.title}
+              titleClassName="font-medium"
+              trailing={
+                <span title={`${done} of ${keys.length} read`}>
+                  <ProgressRing
+                    pct={Math.round((done / keys.length) * 100)}
+                    size={14}
+                    stroke={2}
+                    label={false}
+                    color="var(--text-tertiary)"
+                  />
+                </span>
+              }
+            />
+            {c.pages.map((p) => {
+              const v = p.view;
+              const d = v.kind === 'diagram' ? diagrams.find((x) => x.name === v.name) : undefined;
+              const s = v.kind === 'section' ? sections.find((x) => x.id === v.id) : undefined;
+              return (
+                <ListRow
+                  key={p.key}
+                  dense
+                  className="pl-[30px]"
+                  selected={viewKey === p.key}
+                  onClick={() => open(p.view)}
+                  leading={<ReadDot read={read.has(p.key)} />}
+                  title={p.title}
+                  titleClassName={s?.count === 0 ? 'text-text-tertiary' : undefined}
+                  trailing={
+                    d ? (
+                      d.stale ? (
+                        <Dot
+                          color="var(--medium)"
+                          title="The model changed since you edited this diagram"
+                        />
+                      ) : d.in_report ? (
+                        <span title="In the report">
+                          <IconCheck className="h-3.5 w-3.5" />
+                        </span>
+                      ) : d.edited ? (
+                        'Edited'
+                      ) : undefined
+                    ) : s && s.count !== null ? (
+                      <span className="tabular-nums">{s.count}</span>
+                    ) : undefined
                   }
-                : null
-          }
-          onOpen={open}
-        />
-      ) : view.kind === 'diagram' ? (
-        diagram ? (
-          <DiagramView key={diagram.name} entry={diagram} theme={theme} onSelect={setCanvasSel} />
-        ) : (
-          <EmptyState
-            sentence="This diagram is gone. Rebuild diagrams to bring it back."
-            command="hex diagram build"
-          />
-        )
-      ) : (
-        <SectionView
-          id={view.id}
-          ctx={ctx}
-          selected={item}
-          onSelect={setItem}
-          onInvariant={setInvariant}
-        />
-      )}
-    </SplitView>
-  );
-}
-
-// ─── Overview ───────────────────────────────────────────────────────
-
-/** What the protocol is, in prose, before the pictures and the parts list. */
-function OverviewView({
-  title,
-  body,
-  summary,
-  start,
-  onOpen,
-}: {
-  title: string;
-  body: string | null;
-  summary: string;
-  start: { label: string; view: View } | null;
-  onOpen: (v: View) => void;
-}) {
-  return (
-    <ScrollArea>
-      <article className="rise-in mx-auto max-w-[760px] px-8 pb-20 pt-14">
-        <p className="text-caption text-text-tertiary">Protocol overview</p>
-        <h2 className="mt-1 text-display text-text-primary">{title}</h2>
-        {body ? (
-          <MarkdownRenderer content={body} className="mt-6" />
-        ) : (
-          <>
-            <p className="mt-6 text-body leading-relaxed text-text-secondary">
-              <InlineMarkdown>{summary}</InlineMarkdown>
-            </p>
-            <p className="mt-4 text-caption text-text-tertiary">
-              The full overview (architecture, key contracts, dependencies) is written to
-              .hex/overview.md by <span className="font-mono">/init-audit</span>.
-            </p>
-          </>
-        )}
-        {start && (
-          <div className="mt-10 flex items-center gap-4 border-t border-border-subtle pt-6">
-            <Button variant="primary" onClick={() => onOpen(start.view)}>
-              {start.label}
-            </Button>
-            <span className="flex items-center gap-1.5 text-caption text-text-tertiary">
-              <Kbd>j</Kbd> <Kbd>k</Kbd> move through the rest
-            </span>
+                />
+              );
+            })}
           </div>
+        );
+      })}
+    </nav>
+  );
+
+  const readCount = order.filter((p) => read.has(p.key)).length;
+  const chapter = view ? chapterOf(view) : undefined;
+  const eyebrow = chapter ? `Chapter ${chapter.number} · ${chapter.title}` : '';
+
+  return (
+    <GlossaryProvider glossary={guide?.glossary ?? []}>
+      <SplitView
+        toolbar={
+          <Toolbar
+            title="Model"
+            meta={[projectName, progress.ready ? `${readCount} of ${order.length} read` : null]
+              .filter(Boolean)
+              .join(' · ')}
+          >
+            {next && view?.kind !== 'chapter' && (
+              <Button onClick={() => open(next.view)} title="Next page (j)">
+                <span className="max-w-[240px] truncate">Next: {next.title}</span>
+                <Kbd>j</Kbd>
+              </Button>
+            )}
+          </Toolbar>
+        }
+        list={list}
+        listWidth={264}
+        inspector={inspector}
+        inspectorFloating={view?.kind === 'diagram'}
+      >
+        {!view || !progress.ready ? (
+          <div className="flex-1" />
+        ) : view.kind === 'chapter' ? (
+          (() => {
+            const c = toc.find((x) => x.id === view.id)!;
+            return (
+              <ChapterView
+                chapter={c}
+                total={toc.length}
+                guide={guide}
+                summary={model?.summary ?? ''}
+                contested={contested}
+                fns={fns}
+                read={read}
+                leadOf={leadOf}
+                next={next}
+                onOpen={open}
+              />
+            );
+          })()
+        ) : view.kind === 'diagram' ? (
+          diagram ? (
+            <DiagramView
+              key={diagram.name}
+              entry={diagram}
+              theme={theme}
+              eyebrow={eyebrow}
+              chapter={chapter?.id ?? 'parts'}
+              lead={guide?.pages[`d:${diagram.name}`]?.trim() ?? ''}
+              // A first read before "Where it can break" holds the risks back.
+              holdRisks={chapter?.id !== 'risks' && !read.has(viewKey)}
+              onSelect={setCanvasSel}
+            />
+          ) : (
+            <EmptyState
+              sentence="This diagram is gone. Rebuild diagrams to bring it back."
+              command="hex diagram build"
+            />
+          )
+        ) : (
+          <SectionView
+            id={view.id}
+            ctx={ctx}
+            eyebrow={eyebrow}
+            chapter={chapter?.id ?? 'parts'}
+            lead={guide?.pages[`s:${view.id}`]?.trim() ?? ''}
+            overview={overviewBody}
+            selected={item}
+            onSelect={setItem}
+            onInvariant={setInvariant}
+          />
         )}
-      </article>
-    </ScrollArea>
+      </SplitView>
+    </GlossaryProvider>
   );
 }
 
@@ -540,10 +545,19 @@ function OverviewView({
 function DiagramView({
   entry,
   theme,
+  eyebrow,
+  chapter,
+  lead,
+  holdRisks,
   onSelect,
 }: {
   entry: DiagramEntry;
   theme: 'light' | 'dark';
+  eyebrow: string;
+  chapter: GuideChapterId;
+  /** The guide's plain lead: on a first read it stands in for the takeaway. */
+  lead: string;
+  holdRisks: boolean;
   onSelect: (s: CanvasSelection | null) => void;
 }) {
   const router = useRouter();
@@ -553,6 +567,16 @@ function DiagramView({
   const [inReport, setInReport] = useState(entry.in_report);
   const [busy, setBusy] = useState(false);
   const [styling, setStyling] = useState(false);
+  const riskCount = entry.risks.length;
+  // Decided once per visit: hidden on a first read, shown once revealed.
+  const [hidden, setHidden] = useState(holdRisks && riskCount > 0);
+  const [revealed, setRevealed] = useState(false);
+  // The takeaway names the risks too; with a plain lead to stand in, it waits for them.
+  const holdTakeaway = hidden && Boolean(lead);
+  const hideNodes = useMemo(
+    () => (hidden ? [...entry.risks, ...(lead ? ['takeaway'] : [])] : []),
+    [hidden, entry.risks, lead],
+  );
   useEffect(() => setInReport(entry.in_report), [entry.in_report]);
   useEffect(() => {
     if (save !== 'saved') return;
@@ -621,7 +645,8 @@ function DiagramView({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-wrap items-start gap-x-6 gap-y-3 border-b border-border-subtle px-6 py-4">
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline gap-3">
+          {eyebrow && <p className="text-caption text-text-tertiary">{eyebrow}</p>}
+          <div className="mt-0.5 flex items-baseline gap-3">
             <h2 className="text-heading font-semibold text-text-primary">{entry.title}</h2>
             <span className="text-caption text-text-tertiary">
               {save === 'saving'
@@ -635,9 +660,21 @@ function DiagramView({
                       : ''}
             </span>
           </div>
-          <p className="mt-1 max-w-3xl text-body text-text-secondary">
-            <InlineMarkdown>{entry.takeaway}</InlineMarkdown>
-          </p>
+          {lead && (
+            <p className="mt-1 max-w-3xl text-body text-text-secondary">
+              <GuideText text={lead} chapter={chapter} inline />
+            </p>
+          )}
+          {!holdTakeaway && (
+            <p
+              className={cn(
+                'mt-1 max-w-3xl text-body',
+                lead ? 'text-text-tertiary' : 'text-text-secondary',
+              )}
+            >
+              <InlineMarkdown>{entry.takeaway}</InlineMarkdown>
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -687,7 +724,29 @@ function DiagramView({
           onSelect={onSelect}
           onSaved={onSaved}
           onReady={onReady}
+          hideNodes={hideNodes}
         />
+        {riskCount > 0 && (hidden || revealed) && (
+          <button
+            type="button"
+            onClick={() => {
+              setHidden((h) => !h);
+              setRevealed(true);
+            }}
+            title={hidden ? 'Show the risk notes (and the takeaway) on this diagram' : undefined}
+            className="fade-in absolute bottom-4 left-1/2 z-10 inline-flex h-7 -translate-x-1/2 items-center gap-2 rounded-full border border-border-default bg-surface-1 px-3 text-caption text-text-secondary shadow-sm hover:bg-surface-2 hover:text-text-primary"
+          >
+            {hidden ? (
+              <>
+                <Dot color="var(--critical)" />
+                {plural(riskCount, 'risk')} hidden ·{' '}
+                <span className="font-medium text-text-primary">Show</span>
+              </>
+            ) : (
+              'Hide risks'
+            )}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -717,12 +776,22 @@ interface RowSpec {
 function SectionView({
   id,
   ctx,
+  eyebrow,
+  chapter,
+  lead,
+  overview,
   selected,
   onSelect,
   onInvariant,
 }: {
   id: SectionId;
   ctx: Ctx;
+  eyebrow: string;
+  chapter: GuideChapterId;
+  /** The guide's plain words for this page, before the auditor's list. */
+  lead: string;
+  /** The technical overview's body (overview.md without its H1). */
+  overview: string;
   selected: string | null;
   onSelect: (k: string) => void;
   onInvariant: (inv: Invariant, s: Invariant['status']) => void;
@@ -867,10 +936,18 @@ function SectionView({
 
   return (
     <ScrollArea>
-      <div className="mx-auto max-w-[780px] px-8 pb-16 pt-8">
-        <h2 className="text-title font-semibold text-text-primary">{SECTION_LABEL[id]}</h2>
+      <div key={id} className="rise-in mx-auto max-w-[780px] px-8 pb-16 pt-8">
+        {eyebrow && <p className="text-caption text-text-tertiary">{eyebrow}</p>}
+        <h2 className="mt-0.5 text-title font-semibold text-text-primary">{SECTION_LABEL[id]}</h2>
+        {lead && (
+          <p className="mt-2 text-body text-text-secondary">
+            <GuideText text={lead} chapter={chapter} inline />
+          </p>
+        )}
         <p className="mt-1 text-body text-text-tertiary">{SECTION_HINT[id]}</p>
-        {rows.length === 0 ? (
+        {id === 'overview' ? (
+          <MarkdownRenderer content={overview} className="mt-6" />
+        ) : rows.length === 0 ? (
           <p className="mt-8 text-body text-text-tertiary">{empty}</p>
         ) : (
           <div className="stagger -mx-2 mt-6">
