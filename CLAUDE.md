@@ -108,8 +108,11 @@ numbered chapter rows with a small reading ring, their pages (diagrams and model
 by type) indented under them with a read dot. A chapter's own page is a document page (eyebrow
 "Chapter n of 7", display title, the question, the guide's words, its aids, "New words", "In this
 chapter", then Continue). Section and diagram pages carry the chapter as their eyebrow and the
-guide's plain lead before the technical content. `j`/`k` walk the reading order; a page counts as
-read after 1.5s (per viewer, `lib/read-progress.ts`), and the page opens on the first unread one.
+guide's plain lead before the technical content. `j`/`k` walk the reading order. Looking around
+never marks a page read: it counts as read when Listen reads it to the end, or when you move on
+with Continue / Next / `j` after it has been open long enough to read (half a fast reader's time,
+at least 6 s; `readFloorMs`). The last page has Finish reading. Progress is per viewer
+(`lib/read-progress.ts`), and the page opens on the first unread one.
 The words come from `.hex/model/guide.json` (`/explain-protocol`, or `/init-audit`); it also holds
 the glossary (dotted underline, 450ms hover definition) and the worked example (numbered hairline
 steps, quantities on a caption line, changed values in `text-primary`). Without a guide the same

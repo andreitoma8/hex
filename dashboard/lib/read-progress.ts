@@ -2,14 +2,14 @@
 
 /**
  * Which Model pages this viewer has read, per project, in localStorage (a per-viewer
- * convenience like pane widths, not audit state). A page counts as read after it has
- * been open for a moment, so skimming with j does not mark everything.
+ * convenience like pane widths, not audit state). Looking around never marks a page: it is
+ * read when Listen reads it to the end, or when the reader moves on from it (Continue, Next,
+ * j) after it has been open long enough to read (`readFloorMs` in lib/guide.ts).
  */
 import { useCallback, useEffect, useState } from 'react';
 
-export const READ_AFTER_MS = 1500;
-
-const readKey = (project: string) => `hex.model.read.${project}`;
+// v2: progress kept before this rule also counted pages that were only browsed.
+const readKey = (project: string) => `hex.model.read.v2.${project}`;
 const lastKey = (project: string) => `hex.model.last.${project}`;
 
 export function useReadPages(project: string): {

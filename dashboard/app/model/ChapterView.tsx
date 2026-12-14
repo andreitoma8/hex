@@ -30,6 +30,7 @@ export function ChapterView({
   leadOf,
   next,
   onOpen,
+  onContinue,
 }: {
   chapter: TocChapter;
   total: number;
@@ -41,6 +42,8 @@ export function ChapterView({
   leadOf: (key: string) => string | undefined;
   next: { title: string; view: View } | null;
   onOpen: (v: View, item?: string | null) => void;
+  /** Continue: move on, counting this chapter as read if there was time to read it. */
+  onContinue: () => void;
 }) {
   const body = guide?.chapters[chapter.id]?.body?.trim() ?? '';
   const words = (guide?.glossary ?? []).filter((g) => g.chapter === chapter.id);
@@ -146,19 +149,17 @@ export function ChapterView({
           </section>
         )}
 
-        {next && (
-          <div
-            data-tts-skip
-            className="mt-12 flex items-center gap-4 border-t border-border-subtle pt-6"
-          >
-            <Button variant="primary" onClick={() => onOpen(next.view)}>
-              Continue: {next.title}
-            </Button>
-            <span className="flex items-center gap-1.5 text-caption text-text-tertiary">
-              <Kbd>j</Kbd> <Kbd>k</Kbd> next and previous page
-            </span>
-          </div>
-        )}
+        <div
+          data-tts-skip
+          className="mt-12 flex items-center gap-4 border-t border-border-subtle pt-6"
+        >
+          <Button variant="primary" onClick={onContinue}>
+            {next ? `Continue: ${next.title}` : 'Finish reading'}
+          </Button>
+          <span className="flex items-center gap-1.5 text-caption text-text-tertiary">
+            <Kbd>j</Kbd> <Kbd>k</Kbd> next and previous page
+          </span>
+        </div>
       </article>
     </ScrollArea>
   );

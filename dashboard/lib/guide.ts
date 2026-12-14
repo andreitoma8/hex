@@ -313,6 +313,13 @@ export function modelReadState<P extends { key: string }>(
   };
 }
 
+/**
+ * How long a page must have been open before moving on from it counts as reading it: half the
+ * time a fast reader (400 words a minute) needs, and never under 6 s, so skimming with j
+ * through the contents does not mark anything.
+ */
+export const readFloorMs = (words: number): number => Math.max(6000, Math.round(words * 75));
+
 /** Every page in reading order: each chapter's own page, then the pages inside it. */
 export function readingOrder(toc: TocChapter[]): Array<{ view: View; key: string; title: string }> {
   return toc.flatMap((c) => [{ view: c.view, key: c.key, title: c.title }, ...c.pages]);

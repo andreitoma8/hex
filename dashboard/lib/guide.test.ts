@@ -13,6 +13,7 @@ import {
   type SectionId,
   modelReadState,
   hrefOf,
+  readFloorMs,
 } from './guide';
 import { hiddenIds, mergeHidden } from './diagram-filter';
 
@@ -193,5 +194,14 @@ describe('modelReadState and hrefOf', () => {
     expect(hrefOf({ kind: 'chapter', id: 'plain' })).toBe('/model?c=plain');
     expect(hrefOf({ kind: 'diagram', name: 'custody vault' })).toBe('/model?d=custody%20vault');
     expect(hrefOf({ kind: 'section', id: 'actors' })).toBe('/model?s=actors');
+  });
+});
+
+describe('readFloorMs', () => {
+  it('asks for half a fast reader’s time, never under 6 seconds', () => {
+    expect(readFloorMs(0)).toBe(6000);
+    expect(readFloorMs(40)).toBe(6000);
+    expect(readFloorMs(300)).toBe(22500);
+    expect(readFloorMs(1000)).toBe(75000);
   });
 });

@@ -35,8 +35,10 @@ import {
   type SectionId,
   type TocChapter,
   type View,
+  readFloorMs,
 } from '@/lib/guide';
-import { READ_AFTER_MS, useReadPages } from '@/lib/read-progress';
+import { useReadPages } from '@/lib/read-progress';
+import { collectPieces } from '@/lib/speech';
 import { ListenBar, useListen, VoiceMissing } from '@/components/ListenPlayer';
 import { ChapterView, ReadDot } from './ChapterView';
 import type {
@@ -257,12 +259,12 @@ export function ModelClient({
     else replaceQuery({ s: view.id, c: null, d: null, id: item });
   }, [viewKey, item]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A page counts as read once it has been open for a moment.
+  // Looking around never marks a page read; see `advance` and Listen's page end below.
+  const openedAt = useRef(Date.now());
   useEffect(() => {
     if (!viewKey) return;
     progress.markVisited(viewKey);
-    const t = setTimeout(() => progress.markRead(viewKey), READ_AFTER_MS);
-    return () => clearTimeout(t);
+    openedAt.current = Date.now();
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = (v: View, it: string | null = null) => {
@@ -274,6 +276,33 @@ export function ModelClient({
   const at = order.findIndex((p) => p.key === viewKey);
   const next = at >= 0 ? (order[at + 1] ?? null) : null;
   const prev = at > 0 ? order[at - 1] : null;
+
+  /**
+   * Move on to the next page (Continue, Next, j). The page counts as read only if it has been
+   * open long enough to read its words; a quick skim does not.
+   */
+  const advance = () => {
+    const root = document.querySelector('main [data-tts-root]');
+    const words = root
+      ? collectPieces(root)
+          .pieces.map((p) => p.text)
+          .join(' ')
+          .split(/\s+/)
+          .filter(Boolean).length
+      : 0;
+    const longEnough = Date.now() - openedAt.current >= readFloorMs(words);
+    if (viewKey && longEnough) progress.markRead(viewKey);
+    if (next) return open(next.view);
+    // The last page: finishing it finishes the model (Today then starts with the code).
+    toast(
+      longEnough
+        ? {
+            message: 'Model read. Today now starts with the code.',
+            action: { label: 'Go to Today', onClick: () => router.push('/') },
+          }
+        : { message: 'Give this last page a moment, then finish.' },
+    );
+  };
 
   // Listen: the page read aloud by the local voice, word by word, turning pages as it goes.
   const listen = useListen({
@@ -292,7 +321,7 @@ export function ModelClient({
   });
 
   useHotkeys({
-    j: () => next && open(next.view),
+    j: () => advance(),
     k: () => prev && open(prev.view),
     l: () => listen.toggle(),
     '[': () => listen.step(-1),
@@ -507,12 +536,18 @@ export function ModelClient({
                     : 'Listen'}
               <Kbd>l</Kbd>
             </Button>
-            {next && view?.kind !== 'chapter' && (
-              <Button onClick={() => open(next.view)} title="Next page (j)">
-                <span className="max-w-[240px] truncate">Next: {next.title}</span>
-                <Kbd>j</Kbd>
-              </Button>
-            )}
+            {view?.kind !== 'chapter' &&
+              (next ? (
+                <Button onClick={advance} title="Next page (j)">
+                  <span className="max-w-[240px] truncate">Next: {next.title}</span>
+                  <Kbd>j</Kbd>
+                </Button>
+              ) : (
+                <Button onClick={advance} title="This is the last page (j)">
+                  Finish reading
+                  <Kbd>j</Kbd>
+                </Button>
+              ))}
           </Toolbar>
         }
         list={list}
@@ -537,6 +572,7 @@ export function ModelClient({
                 leadOf={leadOf}
                 next={next}
                 onOpen={open}
+                onContinue={advance}
               />
             );
           })()
