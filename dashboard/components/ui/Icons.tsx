@@ -124,3 +124,37 @@ export const IconUndo = (p: P) => (
     <path d="M4.5 9.75h10.125a4.875 4.875 0 0 1 0 9.75H12" />
   </Base>
 );
+
+export const IconSpeaker = (p: P) => (
+  <Base {...p}>
+    <path d="M11 5 6.5 9H3.5v6h3l4.5 4z" />
+    <path d="M15.5 9a4.5 4.5 0 0 1 0 6" />
+    <path d="M18.5 6.5a8 8 0 0 1 0 11" />
+  </Base>
+);
+
+export const IconPlay = (p: P) => (
+  <Base {...p}>
+    <path d="M8 5.5v13l10-6.5z" />
+  </Base>
+);
+
+export const IconPause = (p: P) => (
+  <Base {...p}>
+    <path d="M9 5.5v13M15 5.5v13" />
+  </Base>
+);
+
+export const IconSkipBack = (p: P) => (
+  <Base {...p}>
+    <path d="M17 6.5v11l-8-5.5z" />
+    <path d="M7 6.5v11" />
+  </Base>
+);
+
+export const IconSkipForward = (p: P) => (
+  <Base {...p}>
+    <path d="M7 6.5v11l8-5.5z" />
+    <path d="M17 6.5v11" />
+  </Base>
+);

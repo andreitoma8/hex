@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { logger } from '../core/logger.js';
 import { loadConfig, findOutputDir } from '../core/config.js';
 import { detectWhisper } from '../core/whisper.js';
+import { detectTts } from '../core/tts.js';
 
 export const dashboardCommand = new Command('dashboard')
   .description('Start the local dashboard and open it in the browser')
@@ -85,6 +86,21 @@ export const dashboardCommand = new Command('dashboard')
       logger.dim('Whisper model loading locally (CPU) — held only while the dashboard runs.');
     }
 
+    // Warm voice for Listen: if Kokoro is installed, a helper loads it once and reads the
+    // Model page aloud with per-word timing. Killed on exit, like Whisper.
+    let ttsChild: ReturnType<typeof spawn> | null = null;
+    const voice = detectTts();
+    if (voice) {
+      const ttsPort = (parseInt(port, 10) || 3000) + 200;
+      ttsChild = spawn(voice.python, [path.join(dashboardDir, 'tts-server.py'), String(ttsPort)], {
+        stdio: 'inherit',
+        cwd: projectDir,
+        env: { ...process.env },
+      });
+      nextEnv.HEX_TTS_URL = `http://127.0.0.1:${ttsPort}`;
+      logger.dim('Local voice (Kokoro) loading — held only while the dashboard runs.');
+    }
+
     // Set cwd to the audit project so the dashboard's data loaders find .hex/
     // via process.cwd(). This replaces the old HEX_PROJECT_DIR env-var bridge,
     // which was a vestige from the monorepo days when the dashboard was started
@@ -106,6 +122,7 @@ export const dashboardCommand = new Command('dashboard')
 
     const cleanup = () => {
       if (whisperChild) whisperChild.kill('SIGTERM');
+      if (ttsChild) ttsChild.kill('SIGTERM');
       child.kill('SIGTERM');
     };
     process.on('SIGINT', cleanup);
@@ -113,6 +130,7 @@ export const dashboardCommand = new Command('dashboard')
 
     child.on('close', (code) => {
       if (whisperChild) whisperChild.kill('SIGTERM');
+      if (ttsChild) ttsChild.kill('SIGTERM');
       process.exit(code ?? 0);
     });
   });

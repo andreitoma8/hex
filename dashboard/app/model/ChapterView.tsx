@@ -50,8 +50,12 @@ export function ChapterView({
   const defined = pitch ? termsIn(pitch, termsUpTo(glossary, chapter.id)) : [];
   return (
     <ScrollArea>
-      <article key={chapter.id} className="rise-in mx-auto max-w-[760px] px-8 pb-20 pt-14">
-        <p className="text-caption text-text-tertiary">
+      <article
+        key={chapter.id}
+        data-tts-root
+        className="rise-in mx-auto max-w-[760px] px-8 pb-20 pt-14"
+      >
+        <p data-tts-skip className="text-caption text-text-tertiary">
           Chapter {chapter.number} of {total}
         </p>
         <h2 className="mt-1 text-display text-text-primary">{chapter.title}</h2>
@@ -113,7 +117,7 @@ export function ChapterView({
         )}
 
         {chapter.pages.length > 0 && (
-          <section className="mt-12">
+          <section data-tts-skip className="mt-12">
             <h3 className="text-caption font-medium text-text-tertiary">In this chapter</h3>
             <ul className="-mx-2 mt-2">
               {chapter.pages.map((p) => {
@@ -143,7 +147,10 @@ export function ChapterView({
         )}
 
         {next && (
-          <div className="mt-12 flex items-center gap-4 border-t border-border-subtle pt-6">
+          <div
+            data-tts-skip
+            className="mt-12 flex items-center gap-4 border-t border-border-subtle pt-6"
+          >
             <Button variant="primary" onClick={() => onOpen(next.view)}>
               Continue: {next.title}
             </Button>
@@ -227,7 +234,10 @@ function WorkedExample({
                   >
                     <InlineMarkdown>{st.text}</InlineMarkdown>
                   </p>
-                  <p className="mt-1 flex flex-wrap gap-x-2 text-caption tabular-nums">
+                  <p
+                    data-tts-skip
+                    className="mt-1 flex flex-wrap gap-x-2 text-caption tabular-nums"
+                  >
                     {example.quantities.map((q, n) => {
                       const v = st.state[q.id];
                       if (v === undefined) return null;
@@ -250,6 +260,7 @@ function WorkedExample({
                     href={`/review?fn=${encodeURIComponent(fn.id)}`}
                     onClick={(e) => e.stopPropagation()}
                     title="Open in Review"
+                    data-tts-skip
                     className="shrink-0 pt-px font-mono text-caption text-text-tertiary opacity-0 hover:text-text-primary group-hover:opacity-100 focus-visible:opacity-100"
                   >
                     {fn.name}

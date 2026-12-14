@@ -10,7 +10,8 @@
 The dashboard is a calm review workspace that sits next to the auditor's Claude Code session. Every
 design decision follows from these:
 - **One question, one action.** Every screen answers one question and has one obvious next action
-  (Today: "what next?" → Continue; Review: "is this function safe?" → Clear; Model: "how does it
+  (Today: "what next?" → Continue reading the model until it is read, then Continue with the
+  riskiest code; Review: "is this function safe?" → Clear; Model: "how does it
   hold value and power?" → each chapter's Continue, then Use in report). Only that action uses the
   accent fill.
 - **Content first, chrome last.** No decoration, no nested cards, no badge clutter, no wide
@@ -115,6 +116,17 @@ steps, quantities on a caption line, changed values in `text-primary`). Without 
 contents work on the model alone. On a first read before the last chapter, a diagram holds its risk
 notes (and its takeaway, when the guide has a lead) back; a quiet pill at the canvas bottom ("4
 risks hidden · Show") reveals them. Edits and Use in report always include the hidden notes.
+
+**Listen** (toolbar button, `l`) reads the Model aloud with a local voice: Kokoro, started by `hex
+dashboard` when installed (`dashboard/tts-server.py`, `src/core/tts.ts`, `HEX_TTS_PYTHON` for a
+venv), proxied and cached by `/api/tts`; the text never leaves the machine. It reads what the page
+shows (`data-tts-root`, minus `data-tts-skip` chrome, code blocks, tables and the canvas), sentence
+by sentence (`lib/speech.ts`), and lights each word as it is spoken with the CSS Custom Highlight
+API: words already spoken in the sentence turn `text-primary`, the current word gets
+`bg-accent-subtle` (the moving selection). It turns the page at the end and keeps going, like an
+audiobook; a page heard to its end counts as read. A small floating bar holds previous / play-pause
+/ next sentence, speed (1×, 1.25×, 1.5×) and stop; `[` `]` skip sentences, `Esc` stops, clicking a
+sentence jumps there. Without Kokoro, Listen says how to install it.
 
 ### Document pages (Today, Changes overview, Model chapters)
 One centered column, max 720-780px, generous top padding (56px), sections separated by whitespace

@@ -54,7 +54,7 @@ Everything stays local: no server, no database, no accounts.
 - **Claude Code**
 - **Node.js** (v18+) and npm
 - **Foundry** (`forge`), or Hardhat if that is what the project uses
-- Optional: **Medusa** / **Echidna** for `/fuzz`; `gh` (GitHub CLI) for `/sync-issues` and `/fix-review`; a local Whisper engine (`pip install faster-whisper`) for Diane; the AuditAgent CLI for `/ingest-aa-report`
+- Optional: **Medusa** / **Echidna** for `/fuzz`; `gh` (GitHub CLI) for `/sync-issues` and `/fix-review`; a local Whisper engine (`pip install faster-whisper`) for Diane; a local voice (`pip install kokoro soundfile`, plus `espeak-ng`) to listen to the Model; the AuditAgent CLI for `/ingest-aa-report`
 
 `hex doctor` checks all of it.
 
@@ -195,8 +195,8 @@ Six destinations, one question each:
 
 | Page | What it answers |
 |---|---|
-| **Today** | What should I do next? Progress, the top blind spots, cards that need triage, recent changes |
-| **Model** | How does the system work? Opens on the protocol overview (what it does, key contracts, dependencies, architecture), then Excalidraw diagrams in reading order (custody, privileges, accounting, flows, state machines) with takeaways (editable, exportable to the report), actors, assets, privileges, trust, dependencies, accounting, invariants, spec conformance; verified vs contested claims |
+| **Today** | What should I do next? Read the Model first (its progress and Continue reading), then the code: progress, the top blind spots, cards that need triage, recent changes |
+| **Model** | How does the system work? A guided read in seven chapters, from plain words to where it can break, that you can also listen to (a local voice reads it aloud and lights each word as it is spoken). Excalidraw diagrams placed by type (custody, privileges, accounting, flows, state machines) with takeaways (editable, exportable to the report), actors, assets, privileges, trust, dependencies, accounting, invariants, spec conformance; verified vs contested claims |
 | **Review** | What have I read? Contracts → functions with review state and risk; full code viewer; inspector with facts, notes, cards and Diane's recorder |
 | **Changes** | (differential audits, or after `/fix-review`) What changed, what it reaches, storage layout; fix review results |
 | **Board** | Potential / Verified / Synced / Rejected / Duplicate, with validation verdicts, PoCs and auto-move reverts |

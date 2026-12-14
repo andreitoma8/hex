@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useToast } from '@/components/ui/Toast';
-import { IconCheck } from '@/components/ui/Icons';
+import { IconCheck, IconPause, IconSpeaker } from '@/components/ui/Icons';
 import { CodeReference } from '@/components/CodeReference';
 import { InlineMarkdown, MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { GlossaryProvider, GuideText } from '@/components/GuideText';
@@ -37,6 +37,7 @@ import {
   type View,
 } from '@/lib/guide';
 import { READ_AFTER_MS, useReadPages } from '@/lib/read-progress';
+import { ListenBar, useListen, VoiceMissing } from '@/components/ListenPlayer';
 import { ChapterView, ReadDot } from './ChapterView';
 import type {
   CardRef,
@@ -273,10 +274,31 @@ export function ModelClient({
   const at = order.findIndex((p) => p.key === viewKey);
   const next = at >= 0 ? (order[at + 1] ?? null) : null;
   const prev = at > 0 ? order[at - 1] : null;
+
+  // Listen: the page read aloud by the local voice, word by word, turning pages as it goes.
+  const listen = useListen({
+    pageKey: viewKey,
+    onPageEnd: () => {
+      if (viewKey) progress.markRead(viewKey);
+      if (!next) return false;
+      open(next.view);
+      return true;
+    },
+    onError: (e) =>
+      toast({
+        message: e instanceof VoiceMissing && e.command ? `${e.message} ${e.command}` : e.message,
+        tone: 'error',
+      }),
+  });
+
   useHotkeys({
     j: () => next && open(next.view),
     k: () => prev && open(prev.view),
+    l: () => listen.toggle(),
+    '[': () => listen.step(-1),
+    ']': () => listen.step(1),
     Escape: () => {
+      if (listen.status !== 'idle') return listen.stop();
       setItem(null);
       setCanvasSel(null);
     },
@@ -470,6 +492,21 @@ export function ModelClient({
               .filter(Boolean)
               .join(' · ')}
           >
+            <Button onClick={listen.toggle} title="Read this page aloud, and keep going (l)">
+              {listen.status === 'playing' ? (
+                <IconPause className="h-4 w-4" />
+              ) : (
+                <IconSpeaker className="h-4 w-4" />
+              )}
+              {listen.status === 'playing'
+                ? 'Pause'
+                : listen.status === 'paused'
+                  ? 'Resume'
+                  : listen.status === 'loading'
+                    ? 'Loading…'
+                    : 'Listen'}
+              <Kbd>l</Kbd>
+            </Button>
             {next && view?.kind !== 'chapter' && (
               <Button onClick={() => open(next.view)} title="Next page (j)">
                 <span className="max-w-[240px] truncate">Next: {next.title}</span>
@@ -535,6 +572,7 @@ export function ModelClient({
             onInvariant={setInvariant}
           />
         )}
+        <ListenBar listen={listen} raised={view?.kind === 'diagram'} />
       </SplitView>
     </GlossaryProvider>
   );
@@ -644,11 +682,15 @@ function DiagramView({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-wrap items-start gap-x-6 gap-y-3 border-b border-border-subtle px-6 py-4">
-        <div className="min-w-0 flex-1">
-          {eyebrow && <p className="text-caption text-text-tertiary">{eyebrow}</p>}
+        <div data-tts-root className="min-w-0 flex-1">
+          {eyebrow && (
+            <p data-tts-skip className="text-caption text-text-tertiary">
+              {eyebrow}
+            </p>
+          )}
           <div className="mt-0.5 flex items-baseline gap-3">
             <h2 className="text-heading font-semibold text-text-primary">{entry.title}</h2>
-            <span className="text-caption text-text-tertiary">
+            <span data-tts-skip className="text-caption text-text-tertiary">
               {save === 'saving'
                 ? 'Saving…'
                 : save === 'saved'
@@ -936,8 +978,12 @@ function SectionView({
 
   return (
     <ScrollArea>
-      <div key={id} className="rise-in mx-auto max-w-[780px] px-8 pb-16 pt-8">
-        {eyebrow && <p className="text-caption text-text-tertiary">{eyebrow}</p>}
+      <div key={id} data-tts-root className="rise-in mx-auto max-w-[780px] px-8 pb-16 pt-8">
+        {eyebrow && (
+          <p data-tts-skip className="text-caption text-text-tertiary">
+            {eyebrow}
+          </p>
+        )}
         <h2 className="mt-0.5 text-title font-semibold text-text-primary">{SECTION_LABEL[id]}</h2>
         {lead && (
           <p className="mt-2 text-body text-text-secondary">
@@ -977,7 +1023,11 @@ function SectionView({
                   )}
                 </div>
                 {selected !== r.key && r.actions}
-                {r.trailing && <div className="shrink-0 pt-0.5">{r.trailing}</div>}
+                {r.trailing && (
+                  <div data-tts-skip className="shrink-0 pt-0.5">
+                    {r.trailing}
+                  </div>
+                )}
               </div>
             ))}
           </div>

@@ -2,11 +2,13 @@ import Link from 'next/link';
 import { readJsonFile } from '@/lib/data';
 import { buildBoard } from '@/lib/server/board';
 import { readConfig, readReview } from '@/lib/server/workspace';
+import { readModelPages } from '@/lib/server/model-toc';
+import { CodeContinue, ModelFirst } from './TodayNext';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { StateGlyph } from '@/components/ui/StateGlyph';
 import { SeverityDot } from '@/components/ui/SeverityDot';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { IconArrowRight, IconChevron } from '@/components/ui/Icons';
+import { IconChevron } from '@/components/ui/Icons';
 import { SEVERITY_ORDER, SOURCE_LABEL, type BoardIssue } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -55,6 +57,9 @@ export default function TodayPage() {
   ].filter(Boolean);
 
   const next = review.blind_spots[0];
+  // The Model's guided read comes first; its progress lives in the viewer's browser.
+  const modelPages = readModelPages();
+  const projectKey = project?.name ?? 'Protocol';
   const fnCount = review.rows.length;
   const left = review.counts.unread + review.counts.read + review.counts.questioned;
 
@@ -67,6 +72,8 @@ export default function TodayPage() {
           </h1>
           <p className="mt-1.5 text-body text-text-tertiary">{meta.join(' · ')}</p>
         </header>
+
+        <ModelFirst project={projectKey} pages={modelPages} />
 
         {review.facts_source === null ? (
           <div className="mt-12">
@@ -91,13 +98,12 @@ export default function TodayPage() {
                   {review.counts.questioned > 0 && ` · ${review.counts.questioned} questioned`}
                 </p>
                 {next && (
-                  <Link
+                  <CodeContinue
+                    project={projectKey}
+                    pages={modelPages}
                     href={`/review?fn=${encodeURIComponent(next.id)}`}
-                    className="mt-4 inline-flex h-8 items-center gap-2 rounded-md bg-accent px-3 text-body font-medium text-accent-contrast shadow-sm hover:bg-accent-secondary"
-                  >
-                    Continue with {next.contract}.{next.name}
-                    <IconArrowRight className="h-4 w-4" />
-                  </Link>
+                    label={`Continue with ${next.contract}.${next.name}`}
+                  />
                 )}
               </div>
             </section>

@@ -3,7 +3,7 @@ import { buildBoard, cardRefs } from '@/lib/server/board';
 import { readIndex, riskNotes, sceneMtime } from '@/lib/server/diagrams';
 import { outDir, readFacts, readReview } from '@/lib/server/workspace';
 import { readGuide, readInvariants, readProtocolModel } from '../../../src/core/model';
-import { buildToc, chapterHasText, contestedClaims, modelSections } from '@/lib/guide';
+import { assembleToc } from '@/lib/guide';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Toolbar } from '@/components/ui/SplitView';
 import {
@@ -103,18 +103,13 @@ export default function ModelPage() {
     for (const fn of c.functions) cardsByFn[fn] = [...(cardsByFn[fn] ?? []), c.id];
   }
 
-  const sections = modelSections({
+  const { sections, contested, toc } = assembleToc({
     model,
-    invariants: invariants.length,
-    spec: spec?.items?.length ?? 0,
-    hasOverview: Boolean(overview?.trim()),
-  });
-  const contested = contestedClaims(model, invariants);
-  const toc = buildToc({
+    invariants,
+    specCount: spec?.items?.length ?? 0,
+    guide,
     diagrams,
-    sections,
-    hasText: (id) =>
-      chapterHasText(id, { guide, summary: model?.summary ?? '', contested: contested.length }),
+    hasOverview: Boolean(overview?.trim()),
   });
 
   return (

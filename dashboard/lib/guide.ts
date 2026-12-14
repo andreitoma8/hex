@@ -255,6 +255,64 @@ export function buildToc({
   return out;
 }
 
+/** The contents for an audit's model files: its sections, contested claims and chapters. */
+export function assembleToc({
+  model,
+  invariants,
+  specCount,
+  guide,
+  diagrams,
+  hasOverview,
+}: {
+  model: ProtocolModel | null;
+  invariants: Invariant[];
+  specCount: number;
+  guide: Guide | null;
+  diagrams: Array<{ name: string; type: string; title: string }>;
+  hasOverview: boolean;
+}): {
+  sections: Array<{ id: SectionId; label: string; count: number | null }>;
+  contested: Contested[];
+  toc: TocChapter[];
+} {
+  const sections = modelSections({
+    model,
+    invariants: invariants.length,
+    spec: specCount,
+    hasOverview,
+  });
+  const contested = contestedClaims(model, invariants);
+  const toc = buildToc({
+    diagrams,
+    sections,
+    hasText: (id) =>
+      chapterHasText(id, { guide, summary: model?.summary ?? '', contested: contested.length }),
+  });
+  return { sections, contested, toc };
+}
+
+/** A Model page's URL. */
+export const hrefOf = (v: View): string =>
+  v.kind === 'chapter'
+    ? `/model?c=${v.id}`
+    : v.kind === 'diagram'
+      ? `/model?d=${encodeURIComponent(v.name)}`
+      : `/model?s=${v.id}`;
+
+/** How far through the guided read a viewer is, and the first page they have not read. */
+export function modelReadState<P extends { key: string }>(
+  order: P[],
+  read: Set<string>,
+): { done: number; total: number; next: P | null; finished: boolean } {
+  const done = order.filter((p) => read.has(p.key)).length;
+  return {
+    done,
+    total: order.length,
+    next: order.find((p) => !read.has(p.key)) ?? null,
+    finished: order.length > 0 && done === order.length,
+  };
+}
+
 /** Every page in reading order: each chapter's own page, then the pages inside it. */
 export function readingOrder(toc: TocChapter[]): Array<{ view: View; key: string; title: string }> {
   return toc.flatMap((c) => [{ view: c.view, key: c.key, title: c.title }, ...c.pages]);

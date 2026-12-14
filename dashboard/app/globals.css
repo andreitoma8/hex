@@ -56,6 +56,8 @@
 
   --accent: oklch(0.62 0.18 265);
   --accent-subtle: oklch(0.62 0.18 265 / 0.14);
+  /* Listen: the word being spoken (stronger than a selected row, so it reads as it moves). */
+  --tts-word: oklch(0.62 0.18 265 / 0.32);
   --accent-secondary: oklch(0.72 0.13 265);
   --accent-contrast: oklch(0.99 0 0);
 
@@ -95,6 +97,7 @@
 
   --accent: oklch(0.5 0.21 265);
   --accent-subtle: oklch(0.5 0.21 265 / 0.09);
+  --tts-word: oklch(0.5 0.21 265 / 0.18);
   --accent-secondary: oklch(0.56 0.17 265);
   --accent-contrast: oklch(0.99 0 0);
 
@@ -308,4 +311,13 @@ body.is-resizing * {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+}
+
+/* Listen: words light up as the local voice reads them (CSS Custom Highlight API). */
+::highlight(hex-tts-spoken) {
+  color: var(--text-primary);
+}
+::highlight(hex-tts-word) {
+  color: var(--text-primary);
+  background-color: var(--tts-word);
 }

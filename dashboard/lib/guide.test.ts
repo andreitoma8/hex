@@ -11,6 +11,8 @@ import {
   termsUpTo,
   type GlossaryEntry,
   type SectionId,
+  modelReadState,
+  hrefOf,
 } from './guide';
 import { hiddenIds, mergeHidden } from './diagram-filter';
 
@@ -163,5 +165,33 @@ describe('hidden risk notes', () => {
     const merged = mergeHidden(full, visible, hidden);
     expect(merged.map((e) => e.id)).toEqual(['vault', 'n0', 'n0t', 'n0num', 'n0at', 'lead', 'new']);
     expect(merged[0]).toMatchObject({ x: 10, boundElements: [{ id: 'lead', type: 'arrow' }] });
+  });
+});
+
+describe('modelReadState and hrefOf', () => {
+  const order = [{ key: 'c:plain' }, { key: 'd:custody' }, { key: 's:actors' }];
+  it('counts read pages and finds the first unread one', () => {
+    expect(modelReadState(order, new Set())).toEqual({
+      done: 0,
+      total: 3,
+      next: { key: 'c:plain' },
+      finished: false,
+    });
+    expect(modelReadState(order, new Set(['c:plain', 's:actors', 'x:other']))).toMatchObject({
+      done: 2,
+      next: { key: 'd:custody' },
+      finished: false,
+    });
+    expect(modelReadState(order, new Set(order.map((p) => p.key)))).toMatchObject({
+      done: 3,
+      next: null,
+      finished: true,
+    });
+    expect(modelReadState([], new Set()).finished).toBe(false);
+  });
+  it('links each kind of page', () => {
+    expect(hrefOf({ kind: 'chapter', id: 'plain' })).toBe('/model?c=plain');
+    expect(hrefOf({ kind: 'diagram', name: 'custody vault' })).toBe('/model?d=custody%20vault');
+    expect(hrefOf({ kind: 'section', id: 'actors' })).toBe('/model?s=actors');
   });
 });
