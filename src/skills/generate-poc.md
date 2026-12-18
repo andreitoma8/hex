@@ -14,7 +14,7 @@ Read:
 
 ## Step 0: Understand the Project's Test Infrastructure
 
-**CRITICAL: You MUST complete Step 0 before writing any test code.** Do not proceed to Step 2 until you have identified the base test contract (if any), the deployment fixture/setup, and how tokens are dealt and accounts impersonated. Failure to reuse existing test infrastructure is the #1 cause of PoC failures.
+Finish Step 0 before writing any test code, and do not start Step 2 until you know the base test contract (if any), the deployment fixture/setup, and how tokens are dealt and accounts impersonated: failing to reuse the existing test infrastructure is the most common reason a PoC fails.
 
 Before writing any test code, inspect the project's existing test setup:
 
@@ -27,7 +27,7 @@ Before writing any test code, inspect the project's existing test setup:
    - Fork configuration (RPC URL, block number) if applicable
 3. Read the project config (`foundry.toml`, `hardhat.config.ts`, etc.) for test settings
 
-**CRITICAL:** Reuse existing test infrastructure. If the project has a `BaseTest.sol` that deploys the full system, inherit from it. Do NOT recreate deployment logic that already exists.
+Reuse the existing test infrastructure. If the project has a `BaseTest.sol` that deploys the full system, inherit from it rather than recreating deployment logic that already exists, because a hand-rolled deployment can differ from the real one and prove a bug the protocol does not have.
 
 ## Step 1: Validate by Reasoning
 
