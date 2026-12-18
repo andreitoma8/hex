@@ -1,0 +1,28 @@
+# The same checks as the local Stop hook, on every push and pull request.
+# Unconditional on purpose: a skipped required job counts as passed.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit && npx tsc --noEmit -p dashboard
+      - name: Test
+        run: npm test
+      - name: Lint
+        run: npm run lint
