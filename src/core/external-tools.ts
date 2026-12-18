@@ -63,11 +63,7 @@ function exec(
 /**
  * Check if a tool is available by running its version command.
  */
-async function checkTool(
-  name: string,
-  command: string,
-  args: string[],
-): Promise<ToolInfo> {
+async function checkTool(name: string, command: string, args: string[]): Promise<ToolInfo> {
   const result = await exec(command, args);
   if (result.exitCode === 0) {
     const version = result.stdout.trim().split('\n')[0] ?? null;
@@ -80,9 +76,7 @@ async function checkTool(
  * Detect all supported external tools.
  */
 export async function detectTools(): Promise<ToolInfo[]> {
-  const checks = await Promise.all([
-    checkTool('forge', 'forge', ['--version']),
-  ]);
+  const checks = await Promise.all([checkTool('forge', 'forge', ['--version'])]);
   return checks;
 }
 
@@ -102,10 +96,7 @@ export async function requireTool(name: string): Promise<void> {
 /**
  * Run Forge (Foundry).
  */
-export async function runForge(
-  dir: string,
-  args: string[],
-): Promise<ExecResult> {
+export async function runForge(dir: string, args: string[]): Promise<ExecResult> {
   logger.dim(`Running: forge ${args.join(' ')}`);
   return exec('forge', args, { cwd: dir, timeout: 300_000 });
 }
@@ -125,9 +116,7 @@ export async function flattenFile(projectDir: string, filePath: string): Promise
 
   try {
     const result = await runForge(projectDir, ['flatten', filePath]);
-    const value = result.exitCode === 0 && result.stdout.trim().length > 0
-      ? result.stdout
-      : null;
+    const value = result.exitCode === 0 && result.stdout.trim().length > 0 ? result.stdout : null;
     flattenCache.set(key, value);
     return value;
   } catch {

@@ -34,7 +34,9 @@ function checkNodeVersion(): CheckResult {
     name: 'node',
     category: 'required',
     ok,
-    detail: ok ? `v${process.versions.node}` : `v${process.versions.node} — Hex requires Node.js 18 or later`,
+    detail: ok
+      ? `v${process.versions.node}`
+      : `v${process.versions.node} — Hex requires Node.js 18 or later`,
     errorCode: ok ? undefined : 'tool.node.outdated',
   };
 }
@@ -49,7 +51,9 @@ function checkClaudeCode(): CheckResult {
     name: 'claude',
     category: 'recommended',
     ok,
-    detail: ok ? (result.stdout.trim().split('\n')[0] ?? 'available') : 'not on PATH (skills cannot be invoked)',
+    detail: ok
+      ? (result.stdout.trim().split('\n')[0] ?? 'available')
+      : 'not on PATH (skills cannot be invoked)',
     errorCode: ok ? undefined : 'tool.claude.missing',
   };
 }
@@ -88,7 +92,9 @@ function checkProjectConfig(projectDir: string): CheckResult {
   };
 }
 
-export async function runDoctor(projectDir: string): Promise<{ checks: CheckResult[]; hasBlocker: boolean }> {
+export async function runDoctor(
+  projectDir: string,
+): Promise<{ checks: CheckResult[]; hasBlocker: boolean }> {
   const tools = await detectTools();
   const forge = tools.find((t) => t.name === 'forge');
 
@@ -131,7 +137,9 @@ export function printDoctor(checks: CheckResult[]): void {
         : check.category === 'recommended'
           ? chalk.dim('[recommended]')
           : chalk.dim('[optional]   ');
-    console.log(`  ${symbolFor(check)} ${tag} ${pad(check.name, nameWidth)}  ${pad(check.detail, detailWidth)}`);
+    console.log(
+      `  ${symbolFor(check)} ${tag} ${pad(check.name, nameWidth)}  ${pad(check.detail, detailWidth)}`,
+    );
   }
   console.log();
 

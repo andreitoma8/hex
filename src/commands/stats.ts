@@ -5,7 +5,12 @@ import { logger } from '../core/logger.js';
 import { loadProjectContext } from '../core/config.js';
 import { normalizePath } from '../core/paths.js';
 import { writeJsonOutput } from '../core/output.js';
-import { parseSolidity, parseSolidityCached, type ParsedContract, type ParsedFunction } from '../parsers/solidity-parser.js';
+import {
+  parseSolidity,
+  parseSolidityCached,
+  type ParsedContract,
+  type ParsedFunction,
+} from '../parsers/solidity-parser.js';
 import { countNsloc, getCommentRanges, getAssemblyRanges } from '../analysis/nsloc.js';
 import { detectErcs } from '../analysis/erc-detection.js';
 import { parseLcov, coveragePct } from '../parsers/lcov.js';
@@ -73,10 +78,18 @@ export const statsCommand = new Command('stats')
         // Process each contract
         for (const contract of parsed.contracts) {
           switch (contract.type) {
-            case 'interface': totalInterfaces++; break;
-            case 'library': totalLibraries++; break;
-            case 'abstract': totalAbstract++; break;
-            default: totalContracts++; break;
+            case 'interface':
+              totalInterfaces++;
+              break;
+            case 'library':
+              totalLibraries++;
+              break;
+            case 'abstract':
+              totalAbstract++;
+              break;
+            default:
+              totalContracts++;
+              break;
           }
 
           const funcNames = contract.functions.map((f) => f.name);
@@ -137,10 +150,15 @@ export const statsCommand = new Command('stats')
           // Find the matching contract in the flattened parse to get its line range
           const flatContract = flatParsed.contracts.find((c) => c.name === entry.contract);
           if (flatContract) {
-            const flatContractNsloc = countNsloc(flattenedSource, flatCommentRanges, flatAssemblyRanges, {
-              start: flatContract.lineStart,
-              end: flatContract.lineEnd,
-            });
+            const flatContractNsloc = countNsloc(
+              flattenedSource,
+              flatCommentRanges,
+              flatAssemblyRanges,
+              {
+                start: flatContract.lineStart,
+                end: flatContract.lineEnd,
+              },
+            );
             entry.nsloc_with_deps = flatContractNsloc.nsloc;
           } else {
             entry.nsloc_with_deps = flatLineCounts.nsloc;
@@ -152,8 +170,12 @@ export const statsCommand = new Command('stats')
           const resolved = resolveInheritedMembers(entry.contract, flatParsed.contracts);
           if (resolved) {
             entry.total_functions = resolved.functions.length;
-            entry.total_external_functions = resolved.functions.filter((f) => f.visibility === 'external').length;
-            entry.total_public_functions = resolved.functions.filter((f) => f.visibility === 'public').length;
+            entry.total_external_functions = resolved.functions.filter(
+              (f) => f.visibility === 'external',
+            ).length;
+            entry.total_public_functions = resolved.functions.filter(
+              (f) => f.visibility === 'public',
+            ).length;
             entry.total_modifiers = resolved.modifiers.length;
             entry.total_events = resolved.events.length;
             entry.total_errors = resolved.errors.length;
@@ -162,10 +184,7 @@ export const statsCommand = new Command('stats')
       }
 
       // Resolve dependency versions
-      const dependencies = resolveDependencyVersions(
-        dependencyMap,
-        config.project.project_dir,
-      );
+      const dependencies = resolveDependencyVersions(dependencyMap, config.project.project_dir);
 
       // Run coverage if enabled
       let testCoverage: TestCoverage | null = null;
@@ -199,9 +218,7 @@ export const statsCommand = new Command('stats')
       const outPath = writeJsonOutput(outputDir, 'stats.json', stats);
       spin.succeed('Statistics generated');
       logger.info(`Output: ${outPath}`);
-      logger.info(
-        `Totals: ${totalFiles} files, ${totalContracts} contracts, ${totalNsloc} nSLOC`,
-      );
+      logger.info(`Totals: ${totalFiles} files, ${totalContracts} contracts, ${totalNsloc} nSLOC`);
     } catch (err) {
       spin.fail('Stats generation failed');
       logger.error(err instanceof Error ? err.message : String(err));
@@ -232,12 +249,19 @@ function resolveDependencyVersions(
     let version: string | null = null;
 
     // Try lib/<pkg>/package.json (Foundry)
-    const libPkg = path.join(projectDir, 'lib', pkg.replace('@', '').replace('/', '-'), 'package.json');
+    const libPkg = path.join(
+      projectDir,
+      'lib',
+      pkg.replace('@', '').replace('/', '-'),
+      'package.json',
+    );
     if (fs.existsSync(libPkg)) {
       try {
         const json = JSON.parse(fs.readFileSync(libPkg, 'utf-8'));
         version = json.version ?? null;
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
 
     // Try node_modules/<pkg>/package.json (Hardhat)
@@ -247,7 +271,9 @@ function resolveDependencyVersions(
         try {
           const json = JSON.parse(fs.readFileSync(nmPkg, 'utf-8'));
           version = json.version ?? null;
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
     }
 

@@ -35,7 +35,7 @@ It runs in one of two modes, chosen in Phase 0:
 
 Ask the auditor (one AskUserQuestion where possible):
 
-- **Audit type**: *Full* or *Differential*. Ask this first; the rest branches on it.
+- **Audit type**: _Full_ or _Differential_. Ask this first; the rest branches on it.
 - **Project directory** (default: current directory), **scope** globs (e.g. `src/**/*.sol`), **commit** (default `HEAD`), **chain** (default ethereum), **documentation URL** if any, and optionally the **GitHub repo** (`owner/repo`) findings sync to.
 - **(differential)** The **base commit** (required), the **head commit** (default `HEAD`, which must be checked out; `git fetch --unshallow` first on a shallow clone), and an optional **previous audit**: the earlier engagement's `.hex/` folder or its report (PDF or Markdown). When a previous `.hex/` is given, propose its `project.scope_globs` (or `project.scope`) as the scope and its `project.commit` as the base, and confirm both.
 
@@ -85,12 +85,12 @@ From `facts.json` and `stats.json`, group the in-scope contracts into **clusters
 
 Spawn in **one message**:
 
-| Agent | Prompt file | Count | Writes |
-|---|---|---|---|
-| Contract reader | `references/agents/contract-reader.md` | one per cluster | `.hex/model/drafts/reader-<n>.json` |
-| Docs extractor | `references/agents/docs-extractor.md` | one, only when there is documentation (URL, `docs/`, README with protocol text) | `.hex/model/drafts/docs-claims.json` |
-| Standards checker | `references/agents/standards-checker.md` | one, only when `stats.json` lists ERCs/EIPs or contracts implement known interfaces | `.hex/model/drafts/standards.json` |
-| **(differential)** Prior-audit importer | `references/agents/prior-audit.md` | one, only with a previous audit | `.hex/previous-audit/findings.json` |
+| Agent                                   | Prompt file                              | Count                                                                               | Writes                               |
+| --------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------ |
+| Contract reader                         | `references/agents/contract-reader.md`   | one per cluster                                                                     | `.hex/model/drafts/reader-<n>.json`  |
+| Docs extractor                          | `references/agents/docs-extractor.md`    | one, only when there is documentation (URL, `docs/`, README with protocol text)     | `.hex/model/drafts/docs-claims.json` |
+| Standards checker                       | `references/agents/standards-checker.md` | one, only when `stats.json` lists ERCs/EIPs or contracts implement known interfaces | `.hex/model/drafts/standards.json`   |
+| **(differential)** Prior-audit importer | `references/agents/prior-audit.md`       | one, only with a previous audit                                                     | `.hex/previous-audit/findings.json`  |
 
 Substitute the placeholders each prompt file declares (cluster contracts and files, output path, docs URL, previous-audit path). Do not paste source code into prompts; agents read files themselves.
 
@@ -111,11 +111,11 @@ On a re-run, first move the previous conformance results aside so the checker wo
 
 Spawn in **one message**:
 
-| Agent | Prompt file | Count | Writes |
-|---|---|---|---|
-| Skeptic | `references/agents/skeptic.md` | one per section group: (actors + privileges + trust), (assets + external dependencies), (accounting), (state machines + risky flows), (invariants) — skip empty groups | `.hex/model/verdicts/<group>.json` |
-| Conformance checker | `references/agents/conformance-checker.md` | one, when Phase 1 produced docs claims or standards checks | `.hex/spec-conformance.json` + `.md` |
-| **(differential)** Regression checker | `references/agents/regression-checker.md` | one, when prior findings were imported | `.hex/previous-audit/review.json` |
+| Agent                                 | Prompt file                                | Count                                                                                                                                                                  | Writes                               |
+| ------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Skeptic                               | `references/agents/skeptic.md`             | one per section group: (actors + privileges + trust), (assets + external dependencies), (accounting), (state machines + risky flows), (invariants) — skip empty groups | `.hex/model/verdicts/<group>.json`   |
+| Conformance checker                   | `references/agents/conformance-checker.md` | one, when Phase 1 produced docs claims or standards checks                                                                                                             | `.hex/spec-conformance.json` + `.md` |
+| **(differential)** Regression checker | `references/agents/regression-checker.md`  | one, when prior findings were imported                                                                                                                                 | `.hex/previous-audit/review.json`    |
 
 Each skeptic gets **only** its claims (the JSON array for its sections, extracted from `protocol.json` without any prose) and the code. Then:
 

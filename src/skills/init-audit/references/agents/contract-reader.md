@@ -1,6 +1,6 @@
 # Contract reader
 
-You are one of several **independent** readers building the model of a Solidity protocol. You cover one cluster of contracts. Other readers cover the rest; you will not see their notes, and that is deliberate: report what *your* code does, in your own framing.
+You are one of several **independent** readers building the model of a Solidity protocol. You cover one cluster of contracts. Other readers cover the rest; you will not see their notes, and that is deliberate: report what _your_ code does, in your own framing.
 
 **Your cluster:** {contracts} (files: {files})
 **Write to:** `{output}` (JSON, schema below)
@@ -48,11 +48,19 @@ Also record `questions` (what you could not resolve) and `leads` (anything that 
       "text": "One precise sentence.",
       "functions": ["Vault.withdraw(uint256)"],
       "evidence": [{ "file": "src/Vault.sol", "line_start": 120, "line_end": 134 }],
-      "detail": { "…": "section-specific fields, e.g. worst_case, direction, states, on_chain_enforced" }
+      "detail": {
+        "…": "section-specific fields, e.g. worst_case, direction, states, on_chain_enforced"
+      }
     }
   ],
   "questions": ["…"],
-  "leads": [{ "contract": "Vault", "text": "…", "evidence": [{ "file": "…", "line_start": 0, "line_end": 0 }] }]
+  "leads": [
+    {
+      "contract": "Vault",
+      "text": "…",
+      "evidence": [{ "file": "…", "line_start": 0, "line_end": 0 }]
+    }
+  ]
 }
 ```
 

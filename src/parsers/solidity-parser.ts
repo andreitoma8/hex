@@ -79,9 +79,7 @@ export function parseSolidity(source: string, filePath?: string): ParseResult {
     } else if (node.type === 'ImportDirective') {
       imports.push({
         path: node.path,
-        symbols: (node.symbolAliases ?? []).map(
-          (s: [string, string | null]) => s[0],
-        ),
+        symbols: (node.symbolAliases ?? []).map((s: [string, string | null]) => s[0]),
         lineStart: node.loc?.start.line ?? 0,
       });
     } else if (node.type === 'ContractDefinition') {
@@ -115,12 +113,10 @@ function parseContract(node: ASTNode & { type: 'ContractDefinition' }): ParsedCo
   else if (isAbstract) type = 'abstract';
   else type = 'contract';
 
-  const baseContracts = (node.baseContracts ?? []).map(
-    (b: ASTNode) => {
-      const base = b as ASTNode & { baseName: { namePath: string } };
-      return base.baseName?.namePath ?? '';
-    },
-  );
+  const baseContracts = (node.baseContracts ?? []).map((b: ASTNode) => {
+    const base = b as ASTNode & { baseName: { namePath: string } };
+    return base.baseName?.namePath ?? '';
+  });
 
   const functions: ParsedFunction[] = [];
   const modifiers: ParsedModifier[] = [];
@@ -190,7 +186,9 @@ function parseFunction(node: ASTNode & { type: 'FunctionDefinition' }): ParsedFu
   };
 
   return {
-    name: funcNode.name ?? (funcNode.isConstructor ? 'constructor' : funcNode.isFallback ? 'fallback' : 'receive'),
+    name:
+      funcNode.name ??
+      (funcNode.isConstructor ? 'constructor' : funcNode.isFallback ? 'fallback' : 'receive'),
     visibility: (funcNode.visibility as ParsedFunction['visibility']) || 'default',
     stateMutability: funcNode.stateMutability,
     modifiers: (funcNode.modifiers ?? []).map((m) => m.name),
@@ -202,7 +200,9 @@ function parseFunction(node: ASTNode & { type: 'FunctionDefinition' }): ParsedFu
   };
 }
 
-function parseStateVariable(node: ASTNode & { type: 'StateVariableDeclaration' }): ParsedStateVariable | null {
+function parseStateVariable(
+  node: ASTNode & { type: 'StateVariableDeclaration' },
+): ParsedStateVariable | null {
   const svNode = node as ASTNode & {
     variables: Array<{
       name: string;
@@ -234,7 +234,16 @@ function parseStateVariable(node: ASTNode & { type: 'StateVariableDeclaration' }
 
 function typeNameToString(node: ASTNode): string {
   if (!node) return 'unknown';
-  const n = node as ASTNode & { name?: string; namePath?: string; type: string; baseTypeName?: ASTNode; length?: ASTNode; keyType?: ASTNode; valueType?: ASTNode; components?: ASTNode[] };
+  const n = node as ASTNode & {
+    name?: string;
+    namePath?: string;
+    type: string;
+    baseTypeName?: ASTNode;
+    length?: ASTNode;
+    keyType?: ASTNode;
+    valueType?: ASTNode;
+    components?: ASTNode[];
+  };
 
   switch (n.type) {
     case 'ElementaryTypeName':
@@ -282,10 +291,7 @@ export interface ASTExternalCall {
  * Extract external calls from parsed Solidity AST by walking all function bodies.
  * Identifies MemberAccess + FunctionCall on external contracts and low-level calls.
  */
-export function extractExternalCalls(
-  source: string,
-  filePath: string,
-): ASTExternalCall[] {
+export function extractExternalCalls(source: string, filePath: string): ASTExternalCall[] {
   let ast;
   try {
     ast = parser.parse(source, { loc: true, range: true, tolerant: true });
@@ -298,7 +304,11 @@ export function extractExternalCalls(
 
   for (const node of ast.children) {
     if (node.type !== 'ContractDefinition') continue;
-    const contractNode = node as ASTNode & { type: 'ContractDefinition'; name: string; subNodes: ASTNode[] };
+    const contractNode = node as ASTNode & {
+      type: 'ContractDefinition';
+      name: string;
+      subNodes: ASTNode[];
+    };
     if (contractNode.kind === 'interface' || contractNode.kind === 'library') continue;
 
     for (const sub of contractNode.subNodes ?? []) {
@@ -310,7 +320,9 @@ export function extractExternalCalls(
         isReceiveEther: boolean;
         body: ASTNode | null;
       };
-      const funcName = funcNode.name ?? (funcNode.isConstructor ? 'constructor' : funcNode.isFallback ? 'fallback' : 'receive');
+      const funcName =
+        funcNode.name ??
+        (funcNode.isConstructor ? 'constructor' : funcNode.isFallback ? 'fallback' : 'receive');
 
       if (!funcNode.body) continue;
       walkForExternalCalls(funcNode.body, contractNode.name, funcName, filePath, lines, calls);
@@ -358,7 +370,10 @@ function walkForExternalCalls(
 
       const lineStart = node.loc?.start.line ?? 0;
       const lineEnd = node.loc?.end.line ?? 0;
-      const snippet = lines.slice(Math.max(0, lineStart - 1), lineEnd).join('\n').trim();
+      const snippet = lines
+        .slice(Math.max(0, lineStart - 1), lineEnd)
+        .join('\n')
+        .trim();
 
       // Detect low-level calls
       const isLowLevel = ['call', 'staticcall', 'delegatecall', 'send'].includes(method);
@@ -390,7 +405,10 @@ function walkForExternalCalls(
         const method = ma.memberName;
         const lineStart = node.loc?.start.line ?? 0;
         const lineEnd = node.loc?.end.line ?? 0;
-        const snippet = lines.slice(Math.max(0, lineStart - 1), lineEnd).join('\n').trim();
+        const snippet = lines
+          .slice(Math.max(0, lineStart - 1), lineEnd)
+          .join('\n')
+          .trim();
 
         calls.push({
           contract: contractName,
@@ -435,7 +453,14 @@ function walkChildren(
 
 function expressionToCallTarget(node: ASTNode): string {
   if (!node) return '';
-  const n = node as ASTNode & { name?: string; namePath?: string; type: string; expression?: ASTNode; memberName?: string; arguments?: ASTNode[] };
+  const n = node as ASTNode & {
+    name?: string;
+    namePath?: string;
+    type: string;
+    expression?: ASTNode;
+    memberName?: string;
+    arguments?: ASTNode[];
+  };
 
   switch (n.type) {
     case 'Identifier':

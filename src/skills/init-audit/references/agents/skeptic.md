@@ -22,7 +22,12 @@ How to check:
 {
   "verdicts": [
     { "claim_id": "R1-004", "status": "verified", "by": "skeptic-{group}" },
-    { "claim_id": "S-012", "status": "contested", "note": "withdrawAll() also moves funds and has no onlyOwner.", "by": "skeptic-{group}" }
+    {
+      "claim_id": "S-012",
+      "status": "contested",
+      "note": "withdrawAll() also moves funds and has no onlyOwner.",
+      "by": "skeptic-{group}"
+    }
   ],
   "leads": [{ "contract": "Vault", "text": "…", "claim_id": "S-012" }]
 }

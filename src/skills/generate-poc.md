@@ -1,5 +1,5 @@
 ---
-description: "Validate an issue and generate a proof-of-concept test"
+description: 'Validate an issue and generate a proof-of-concept test'
 ---
 
 # Skill: Generate Proof of Concept
@@ -7,6 +7,7 @@ description: "Validate an issue and generate a proof-of-concept test"
 ## Context Assembly
 
 Read:
+
 - The issue description provided by the auditor
 - The relevant source files (read them in full).
 - Exact facts from the compiler: `npx --no-install hex facts query function <Contract.fn>` (modifiers, calls, reads, writes, external calls), `callers` / `reach` (which entry points reach the bug), `writers <Contract.var>` (who else can change the state the exploit depends on), `layout <Contract>` (storage slots, for `vm.store` setups).
@@ -46,6 +47,7 @@ If you conclude the issue is **NOT valid**, explain why clearly and stop. Still 
 ## Step 2: Write PoC (only if Step 1 validates)
 
 ### Foundry Project
+
 ```solidity
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -67,13 +69,14 @@ contract F001_Description_PoC is BaseTest {
 ```
 
 ### Hardhat/TypeScript Project
-```typescript
-import { expect } from "chai";
-import { loadFixture } from "@nomicfoundation/hardhat-network-helpers";
-import { deployFixture } from "../helpers/deploy";
 
-describe("F001 - Description", function () {
-  it("should demonstrate the vulnerability", async function () {
+```typescript
+import { expect } from 'chai';
+import { loadFixture } from '@nomicfoundation/hardhat-network-helpers';
+import { deployFixture } from '../helpers/deploy';
+
+describe('F001 - Description', function () {
+  it('should demonstrate the vulnerability', async function () {
     // Reuse project fixtures
     // Step-by-step attack
     // Assert impact
@@ -82,6 +85,7 @@ describe("F001 - Description", function () {
 ```
 
 Requirements:
+
 - Match the project's coding style and conventions
 - Inherit from / reuse existing test base contracts or fixtures
 - Add descriptive comments for each step
@@ -149,6 +153,7 @@ This pattern is critical for rounding bugs where per-transaction loss seems negl
 ## Step 3: Run and Verify
 
 Run the test:
+
 - Foundry: `forge test --match-test test_poc_description -vvv`
 - Hardhat: `npx hardhat test test/hex-pocs/<file> --grep "poc_description"`
 

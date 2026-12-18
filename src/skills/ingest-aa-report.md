@@ -1,9 +1,8 @@
 ---
-description: "Ingest a completed Nethermind AuditAgent scan into the board and dedup against existing issues"
+description: 'Ingest a completed Nethermind AuditAgent scan into the board and dedup against existing issues'
 ---
 
 # Skill: Ingest AuditAgent Report
-
 
 This skill is the single point of integration with Nethermind's AuditAgent. It does **not** start scans — the auditor starts a scan separately (e.g. via the Nethermind portal or `aa scan ...` from the command line) and passes the resulting scan ID into this skill. The skill fetches the results, normalizes them into the board, and inline-dedupes against everything already there.
 
@@ -34,7 +33,7 @@ aa scan --status <scan_id>
 
 Interpret the output:
 
-- Status indicates **pending / running / in progress** → print `Scan <scan_id> is still <status>. Come back once it completes — you can run \`hex ai-status --watch\` in another terminal to be notified.` Update `ai-status.json` with `status: "pending_scan"`. **Exit cleanly** — do NOT block.
+- Status indicates **pending / running / in progress** → print `Scan <scan_id> is still <status>. Come back once it completes — you can run \`hex ai-status --watch\` in another terminal to be notified.`Update`ai-status.json`with`status: "pending_scan"`. **Exit cleanly** — do NOT block.
 - Status indicates **failed** or `aa` exits non-zero → print the error, update `ai-status.json` with `status: "failed"` and `error: <message>`. Exit non-zero.
 - Status indicates **completed** → continue to Step 3.
 
@@ -64,7 +63,10 @@ Parse the AuditAgent output (markdown with severity-tagged sections per finding)
   "severity": "Critical | High | Medium | Low | Info",
   "description": "<reshape AuditAgent's raw text into the same structured, readable form a manual finding uses — do NOT paste its verbose single paragraph. See 'Description format' below. The verbatim original stays in raw-output.md.>",
   "affected_code": [
-    { "file": "<path>", "snippet": "<the offending code — this materializes into root_cause.locations[].snippet and is rendered in the report; capture it here so the finding shows code, not line numbers>" }
+    {
+      "file": "<path>",
+      "snippet": "<the offending code — this materializes into root_cause.locations[].snippet and is rendered in the report; capture it here so the finding shows code, not line numbers>"
+    }
   ],
   "confidence": "high | medium | low",
   "category": "<auditor-style category, e.g., Access Control, Math/Rounding>",

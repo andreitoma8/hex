@@ -1,5 +1,5 @@
 ---
-description: "Walk every Potential issue on the board and validate them one by one (interactive)"
+description: 'Walk every Potential issue on the board and validate them one by one (interactive)'
 ---
 
 # Skill: Validate All Findings
@@ -35,6 +35,7 @@ For each issue `i` of `N` (1-based), print a header:
 ```
 
 Then run the full **`/validate-finding`** flow for that `<id>` exactly as that skill defines it:
+
 1. Assemble context (the tracking entry + its source record + the affected source).
 2. Trace the claim in the code.
 3. Reach a verdict (correctness + the Step-2.5 security-relevance gate):

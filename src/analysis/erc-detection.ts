@@ -46,9 +46,36 @@ const KNOWN_ERC_BASES: Record<string, string> = {
 
 const ERC_FUNCTION_SIGNATURES: Record<string, string[]> = {
   ERC20: ['totalSupply', 'balanceOf', 'transfer', 'allowance', 'approve', 'transferFrom'],
-  ERC721: ['balanceOf', 'ownerOf', 'safeTransferFrom', 'transferFrom', 'approve', 'getApproved', 'setApprovalForAll', 'isApprovedForAll'],
-  ERC1155: ['balanceOf', 'balanceOfBatch', 'setApprovalForAll', 'isApprovedForAll', 'safeTransferFrom', 'safeBatchTransferFrom'],
-  ERC4626: ['asset', 'totalAssets', 'convertToShares', 'convertToAssets', 'maxDeposit', 'previewDeposit', 'deposit', 'maxMint', 'previewMint', 'mint'],
+  ERC721: [
+    'balanceOf',
+    'ownerOf',
+    'safeTransferFrom',
+    'transferFrom',
+    'approve',
+    'getApproved',
+    'setApprovalForAll',
+    'isApprovedForAll',
+  ],
+  ERC1155: [
+    'balanceOf',
+    'balanceOfBatch',
+    'setApprovalForAll',
+    'isApprovedForAll',
+    'safeTransferFrom',
+    'safeBatchTransferFrom',
+  ],
+  ERC4626: [
+    'asset',
+    'totalAssets',
+    'convertToShares',
+    'convertToAssets',
+    'maxDeposit',
+    'previewDeposit',
+    'deposit',
+    'maxMint',
+    'previewMint',
+    'mint',
+  ],
   'EIP-2612': ['permit', 'nonces', 'DOMAIN_SEPARATOR'],
 };
 
@@ -85,10 +112,7 @@ export function detectErcsFromFunctions(functionNames: string[]): string[] {
 /**
  * Detect all ERCs for a contract using both inheritance and function matching.
  */
-export function detectErcs(
-  baseContracts: string[],
-  functionNames: string[],
-): string[] {
+export function detectErcs(baseContracts: string[], functionNames: string[]): string[] {
   const fromInheritance = detectErcsFromInheritance(baseContracts);
   const fromFunctions = detectErcsFromFunctions(functionNames);
   return [...new Set([...fromInheritance, ...fromFunctions])].sort();

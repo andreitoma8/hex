@@ -77,11 +77,15 @@ export const dashboardCommand = new Command('dashboard')
     const engine = detectWhisper();
     if (engine?.kind === 'faster') {
       const whisperPort = (parseInt(port, 10) || 3000) + 100;
-      whisperChild = spawn(engine.bin, [path.join(dashboardDir, 'whisper-server.py'), String(whisperPort)], {
-        stdio: 'inherit',
-        cwd: projectDir,
-        env: { ...process.env },
-      });
+      whisperChild = spawn(
+        engine.bin,
+        [path.join(dashboardDir, 'whisper-server.py'), String(whisperPort)],
+        {
+          stdio: 'inherit',
+          cwd: projectDir,
+          env: { ...process.env },
+        },
+      );
       nextEnv.HEX_WHISPER_URL = `http://127.0.0.1:${whisperPort}`;
       logger.dim('Whisper model loading locally (CPU) — held only while the dashboard runs.');
     }

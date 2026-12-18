@@ -19,9 +19,7 @@ export async function GET(): Promise<Response> {
       // Subscribe to file changes from the watcher
       unsubscribe = onFileChange((file) => {
         try {
-          controller.enqueue(
-            encoder.encode(`data: ${JSON.stringify({ file })}\n\n`),
-          );
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ file })}\n\n`));
         } catch {
           // Stream closed; cleanup will happen in cancel()
         }

@@ -5,3 +5,5 @@ src/skills/ai-audit/
 src/skills/fuzz/
 src/skills/fuzz-sync/
 src/skills/fuzz-convert/
+# Generated compiler output used as test fixtures; keep byte-for-byte as produced.
+src/facts/__fixtures__/

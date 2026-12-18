@@ -1,14 +1,17 @@
 # Hex Design System & Style Guide
 
 ## Brand
+
 - Product name: **Hex** (lowercase `hex` in CLI and code, title case `Hex` in docs)
 - CLI command: `hex`
 - Output directory: `.hex/`
 - Dashboard package: `hex-dashboard`
 
 ## Principles: elegance through simplicity
+
 The dashboard is a calm review workspace that sits next to the auditor's Claude Code session. Every
 design decision follows from these:
+
 - **One question, one action.** Every screen answers one question and has one obvious next action
   (Today: "what next?" → Continue reading the model until it is read, then Continue with the
   riskiest code; Review: "is this function safe?" → Clear; Model: "how does it
@@ -34,6 +37,7 @@ design decision follows from these:
   `/init-audit`, `/explain-protocol`, `/generate-report`).
 
 ## Typography
+
 - **Display/body**: Manrope (Google Fonts), variable weight 200-800
 - **Code only**: JetBrains Mono (file paths, signatures, code snippets, code blocks)
 - **Fallback (sans)**: `system-ui, -apple-system, sans-serif`
@@ -43,47 +47,52 @@ design decision follows from these:
   inspector (not uppercase)
 
 ## Color Palette
+
 OKLCH throughout for perceptual uniformity; surfaces are blue-tinted (hue 265), never pure black.
 Tokens live in `dashboard/app/globals.css` and are exposed as Tailwind colors (`bg-surface-1`,
 `text-text-secondary`, `border-border-subtle`, `bg-accent-subtle`, ...).
 
 ### Dark mode (default)
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--surface-0` | `oklch(0.13 0.005 265)` | Page, lists, content panes |
-| `--surface-1` | `oklch(0.17 0.006 265)` | App sidebar, inspector, kanban cards |
-| `--surface-2` | `oklch(0.21 0.006 265)` | Hover, inputs, segmented track |
-| `--surface-3` | `oklch(0.26 0.006 265)` | Pressed / active toggle |
-| `--text-primary` | `oklch(0.93 0.005 265)` | Body text |
-| `--text-secondary` | `oklch(0.68 0.01 265)` | Secondary text |
-| `--text-tertiary` | `oklch(0.52 0.008 265)` | Captions, hints, counts |
-| `--accent` | `oklch(0.62 0.18 265)` | Selection, primary action |
-| `--accent-subtle` | `oklch(0.62 0.18 265 / 0.14)` | Selected row / nav item |
-| `--accent-secondary` | `oklch(0.72 0.13 265)` | Primary button hover |
-| `--border-subtle` | `oklch(0.30 0.006 265 / 0.45)` | Hairlines between panes and rows |
-| `--border-default` | `oklch(0.34 0.006 265 / 0.6)` | Inputs, secondary buttons |
-| `--border-emphasis` | `oklch(0.44 0.01 265 / 0.7)` | Focused inputs, pressed toggles |
+
+| Token                | Value                          | Usage                                |
+| -------------------- | ------------------------------ | ------------------------------------ |
+| `--surface-0`        | `oklch(0.13 0.005 265)`        | Page, lists, content panes           |
+| `--surface-1`        | `oklch(0.17 0.006 265)`        | App sidebar, inspector, kanban cards |
+| `--surface-2`        | `oklch(0.21 0.006 265)`        | Hover, inputs, segmented track       |
+| `--surface-3`        | `oklch(0.26 0.006 265)`        | Pressed / active toggle              |
+| `--text-primary`     | `oklch(0.93 0.005 265)`        | Body text                            |
+| `--text-secondary`   | `oklch(0.68 0.01 265)`         | Secondary text                       |
+| `--text-tertiary`    | `oklch(0.52 0.008 265)`        | Captions, hints, counts              |
+| `--accent`           | `oklch(0.62 0.18 265)`         | Selection, primary action            |
+| `--accent-subtle`    | `oklch(0.62 0.18 265 / 0.14)`  | Selected row / nav item              |
+| `--accent-secondary` | `oklch(0.72 0.13 265)`         | Primary button hover                 |
+| `--border-subtle`    | `oklch(0.30 0.006 265 / 0.45)` | Hairlines between panes and rows     |
+| `--border-default`   | `oklch(0.34 0.006 265 / 0.6)`  | Inputs, secondary buttons            |
+| `--border-emphasis`  | `oklch(0.44 0.01 265 / 0.7)`   | Focused inputs, pressed toggles      |
 
 ### Light mode
+
 Page and content are near-white (`--surface-0: oklch(0.995 0.001 265)`); the sidebar and inspector
 are a faint tint (`--surface-1: oklch(0.972 0.003 265)`), like a macOS source list. Accent shifts
 to a deeper indigo (`oklch(0.50 0.21 265)`) for contrast. Check every screen in both modes.
 
 ### Severity and status colors (both modes)
-| Meaning | Color | Value |
-|---------|-------|-------|
-| Critical / regressed / failing | Red | `oklch(0.58 0.22 25)` |
-| High / modified / contested | Amber | `oklch(0.68 0.16 55)` |
-| Medium / questioned / stale | Yellow | `oklch(0.72 0.14 85)` |
-| Low | Blue | `oklch(0.58 0.14 250)` |
-| Info / unverified / neutral | Gray | `oklch(0.55 0.01 265)` |
-| Cleared / verified / passing / fixed | Green | `oklch(0.62 0.13 160)` |
+
+| Meaning                              | Color  | Value                  |
+| ------------------------------------ | ------ | ---------------------- |
+| Critical / regressed / failing       | Red    | `oklch(0.58 0.22 25)`  |
+| High / modified / contested          | Amber  | `oklch(0.68 0.16 55)`  |
+| Medium / questioned / stale          | Yellow | `oklch(0.72 0.14 85)`  |
+| Low                                  | Blue   | `oklch(0.58 0.14 250)` |
+| Info / unverified / neutral          | Gray   | `oklch(0.55 0.01 265)` |
+| Cleared / verified / passing / fixed | Green  | `oklch(0.62 0.13 160)` |
 
 Always rendered as an 8px dot plus a word (`SeverityDot`, `Dot`), never as a filled badge.
 
 ## Layout
 
 ### App shell
+
 - Sidebar: 220px by default, drag its edge to resize (180-360px); collapses to a 60px icon rail
   with `⌘\`. `bg-surface-1`, hairline right border.
   Exactly six destinations: Today `/`, Model `/model`, Review `/review`, Changes `/changes` (diff
@@ -92,6 +101,7 @@ Always rendered as an 8px dot plus a word (`SeverityDot`, `Dot`), never as a fil
 - Main area is exactly the viewport height; each pane scrolls on its own.
 
 ### Workspace pages (Model, Review, Changes, Board, Report)
+
 `SplitView`: a slim `Toolbar` (title + one line of meta on the left, at most two actions on the
 right), then source list | content | inspector. Panes are separated by hairlines. The inspector
 appears only when something is selected; over a canvas it floats (`inspectorFloating`) so the
@@ -101,6 +111,7 @@ Widths are CSS variables (`--w-<page>-list`, `--w-<page>-inspector`, `--w-sideba
 per viewer and restored before first paint (`lib/pane-width.ts`).
 
 ### Model: a guided read
+
 The Model page reads as seven chapters, each answering one question one level deeper than the
 last: In plain words → A normal run → The moving parts → Who's in charge → Keeping the books →
 What must always hold → Where it can break (`lib/guide.ts`). The source list is the contents:
@@ -132,15 +143,18 @@ audiobook; a page heard to its end counts as read. A small floating bar holds pr
 sentence jumps there. Without Kokoro, Listen says how to install it.
 
 ### Document pages (Today, Changes overview, Model chapters)
+
 One centered column, max 720-780px, generous top padding (56px), sections separated by whitespace
 and hairline-bordered lists.
 
 ### Inspector
+
 Eyebrow (caption: kind · context) → title (heading, semibold) → subtitle (signature in mono) →
 actions (primary first) → sections, each a caption label over plain content, separated by a
 hairline. Footer: the one-time "Claude can see your selection" hint.
 
 ## Components (`dashboard/components/ui/`)
+
 - **Sidebar**, **SplitView** / **Toolbar** / **ScrollArea**, **Inspector** / **InspectorSection** /
   **InspectorField**
 - **ListRow** / **ListGroupLabel**: 30-36px rows, leading glyph, title, optional caption line,
@@ -177,16 +191,19 @@ hairline. Footer: the one-time "Claude can see your selection" hint.
 - Retired: FilterableTable, SortableTable, filled severity badges, KPI walls, Mermaid.
 
 ## Focus bridge
+
 Selecting a function, card, diagram node, code range or invariant writes `.hex/focus.json`
 (`POST /api/focus`, debounced via `lib/focus.ts`); the Claude Code session reads it with the Hex
 MCP tool `hex_focus`. The watcher ignores `focus.json` so selection never triggers a refresh.
 
 ## Animations & Motion
+
 - 200ms `--ease-out` fades/slides on interactive elements only (not universal)
 - `.fade-in`, `.rise-in` (4px), `.slide-in` (8px, inspectors), `.stagger` (30ms steps)
 - No persistent or looping animation, no background effects; respect `prefers-reduced-motion`
 
 ## Do NOT
+
 - Use monospace fonts outside of code, file paths and signatures
 - Use colored border-left/right stripes on cards or rows (>1px)
 - Add gradient text

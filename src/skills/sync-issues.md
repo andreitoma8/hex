@@ -4,7 +4,6 @@ description: 'Two-way sync between local Hex findings and GitHub Issues — GitH
 
 # Skill: Sync Issues
 
-
 Hex's GitHub Issues integration. Hex never authenticates with GitHub — you authenticate once via `gh auth login` and this skill drives the `gh` CLI. One invocation runs both directions.
 
 ## The model: GitHub is the source of truth, identity is the issue number
@@ -49,7 +48,7 @@ gh issue list --repo <repo> --state all --limit 1000 \
 **1b. Parse each issue.** Title is `[Severity] Title`. Body is the five-field template:
 
 ```markdown
-**File(s)**: [`<file>`](<url>)
+**File(s)**: [`<file>`](url)
 
 **Description**: <text>
 
@@ -63,6 +62,7 @@ gh issue list --repo <repo> --state all --limit 1000 \
 Extract severity from the title, and the four body fields. If a body is **blatantly malformed** (no `**Description**:` marker), warn (`Skipping #N: not in the Hex finding format`) and skip it — do not fail the whole sync. Otherwise treat it as a valid finding (most will be).
 
 **1c. Reconcile by issue number `#N`:**
+
 - **A local finding already records `github.issue_number === N`** → it's the same issue; pull GitHub's content into it:
   ```bash
   npx --no-install hex issue sync-set <local-H-id> --issue-number N --issue-url <url> --state <open|closed> \

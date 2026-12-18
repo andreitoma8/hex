@@ -72,7 +72,9 @@ export function detectWhisper(): WhisperEngine | null {
 
 function ensureFfmpeg(): void {
   if (!commandExists('ffmpeg')) {
-    throw new Error('ffmpeg is required to convert recordings for transcription, but was not found.');
+    throw new Error(
+      'ffmpeg is required to convert recordings for transcription, but was not found.',
+    );
   }
 }
 
@@ -108,11 +110,23 @@ export function transcribe(audioPath: string): string {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-whisper-'));
       execFileSync(
         engine.bin,
-        [wav, '--model', MODEL, '--language', 'en', '--output_format', 'txt', '--output_dir', outDir, '--task', 'transcribe'],
+        [
+          wav,
+          '--model',
+          MODEL,
+          '--language',
+          'en',
+          '--output_format',
+          'txt',
+          '--output_dir',
+          outDir,
+          '--task',
+          'transcribe',
+        ],
         { stdio: 'ignore' },
       );
       const txt = path.join(outDir, path.basename(wav).replace(/\.wav$/, '') + '.txt');
-      return (fs.readFileSync(txt, 'utf-8')).trim();
+      return fs.readFileSync(txt, 'utf-8').trim();
     }
     if (engine.kind === 'faster') {
       const fasterModel = process.env.HEX_WHISPER_MODEL_NAME || 'base';

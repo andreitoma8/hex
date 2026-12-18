@@ -13,14 +13,105 @@ Every item carries `claim_id` (keep the reader's id when one claim maps to it; m
 {
   "generated_at": "<ISO>",
   "summary": "One paragraph: what the protocol does and for whom.",
-  "actors": [{ "claim_id": "", "id": "owner", "name": "Owner", "kind": "user|admin|keeper|guardian|external_protocol|other", "trust": "trusted|semi_trusted|untrusted", "powers": ["<fn id>"], "description": "", "evidence": [], "status": "unverified" }],
-  "assets": [{ "claim_id": "", "id": "usdc", "name": "USDC", "kind": "erc20|native|nft|shares|debt|other", "token": "", "held_by": ["Vault"], "moved_by": ["<fn id>"], "description": "", "evidence": [], "status": "unverified" }],
-  "privileges": [{ "claim_id": "", "actor": "<actor id>", "function": "<fn id>", "effect": "", "worst_case": "", "timelock": "", "evidence": [], "status": "unverified" }],
+  "actors": [
+    {
+      "claim_id": "",
+      "id": "owner",
+      "name": "Owner",
+      "kind": "user|admin|keeper|guardian|external_protocol|other",
+      "trust": "trusted|semi_trusted|untrusted",
+      "powers": ["<fn id>"],
+      "description": "",
+      "evidence": [],
+      "status": "unverified"
+    }
+  ],
+  "assets": [
+    {
+      "claim_id": "",
+      "id": "usdc",
+      "name": "USDC",
+      "kind": "erc20|native|nft|shares|debt|other",
+      "token": "",
+      "held_by": ["Vault"],
+      "moved_by": ["<fn id>"],
+      "description": "",
+      "evidence": [],
+      "status": "unverified"
+    }
+  ],
+  "privileges": [
+    {
+      "claim_id": "",
+      "actor": "<actor id>",
+      "function": "<fn id>",
+      "effect": "",
+      "worst_case": "",
+      "timelock": "",
+      "evidence": [],
+      "status": "unverified"
+    }
+  ],
   "trust_assumptions": [{ "claim_id": "", "text": "", "evidence": [], "status": "unverified" }],
-  "external_dependencies": [{ "claim_id": "", "id": "", "name": "", "kind": "oracle|dex|bridge|lending|token|other", "used_by": ["<fn id>"], "failure_modes": [""], "evidence": [], "status": "unverified" }],
-  "state_machines": [{ "claim_id": "", "id": "", "entity": "", "states": [""], "transitions": [{ "from": "", "to": "", "function": "<fn id>", "guard": "" }], "evidence": [], "status": "unverified" }],
-  "accounting": [{ "claim_id": "", "id": "", "name": "", "equation": "", "terms": [{ "term": "", "updated_by": [{ "function": "<fn id>", "direction": "increase|decrease|set" }] }], "evidence": [], "status": "unverified" }],
-  "risky_flows": [{ "claim_id": "", "id": "", "name": "", "entry": "<fn id>", "steps": [{ "actor": "", "contract": "", "function": "", "kind": "call|callback|oracle|transfer|state", "note": "" }], "risk": "", "evidence": [], "status": "unverified" }]
+  "external_dependencies": [
+    {
+      "claim_id": "",
+      "id": "",
+      "name": "",
+      "kind": "oracle|dex|bridge|lending|token|other",
+      "used_by": ["<fn id>"],
+      "failure_modes": [""],
+      "evidence": [],
+      "status": "unverified"
+    }
+  ],
+  "state_machines": [
+    {
+      "claim_id": "",
+      "id": "",
+      "entity": "",
+      "states": [""],
+      "transitions": [{ "from": "", "to": "", "function": "<fn id>", "guard": "" }],
+      "evidence": [],
+      "status": "unverified"
+    }
+  ],
+  "accounting": [
+    {
+      "claim_id": "",
+      "id": "",
+      "name": "",
+      "equation": "",
+      "terms": [
+        {
+          "term": "",
+          "updated_by": [{ "function": "<fn id>", "direction": "increase|decrease|set" }]
+        }
+      ],
+      "evidence": [],
+      "status": "unverified"
+    }
+  ],
+  "risky_flows": [
+    {
+      "claim_id": "",
+      "id": "",
+      "name": "",
+      "entry": "<fn id>",
+      "steps": [
+        {
+          "actor": "",
+          "contract": "",
+          "function": "",
+          "kind": "call|callback|oracle|transfer|state",
+          "note": ""
+        }
+      ],
+      "risk": "",
+      "evidence": [],
+      "status": "unverified"
+    }
+  ]
 }
 ```
 
@@ -32,7 +123,15 @@ From the readers' `invariant_candidates` plus what the accounting and state mach
 {
   "updated_at": "<ISO>",
   "invariants": [
-    { "id": "INV-001", "statement": "", "kind": "accounting|access|bound|monotonic|state-machine|liveness|economic", "scope": { "contracts": [""], "functions": ["<fn id>"] }, "evidence": [], "on_chain_enforced": false, "status": "proposed" }
+    {
+      "id": "INV-001",
+      "statement": "",
+      "kind": "accounting|access|bound|monotonic|state-machine|liveness|economic",
+      "scope": { "contracts": [""], "functions": ["<fn id>"] },
+      "evidence": [],
+      "on_chain_enforced": false,
+      "status": "proposed"
+    }
   ]
 }
 ```

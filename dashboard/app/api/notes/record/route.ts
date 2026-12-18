@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
   try {
     const form = await request.formData();
     const audio = form.get('audio');
-    const contract = (String(form.get('contract') ?? '').trim() || 'general');
+    const contract = String(form.get('contract') ?? '').trim() || 'general';
     if (!(audio instanceof Blob)) {
       return NextResponse.json({ error: 'audio file is required' }, { status: 400 });
     }

@@ -10,7 +10,10 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   const { contract, done } = (await request.json()) as { contract?: unknown; done?: unknown };
   if (typeof contract !== 'string' || typeof done !== 'boolean') {
-    return NextResponse.json({ error: 'contract must be a string and done a boolean' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'contract must be a string and done a boolean' },
+      { status: 400 },
+    );
   }
   try {
     const dir = getOutputDirPath();

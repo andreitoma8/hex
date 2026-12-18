@@ -1,9 +1,8 @@
 ---
-description: "Generate the LaTeX report sections for the final audit report (Overleaf-ready)"
+description: 'Generate the LaTeX report sections for the final audit report (Overleaf-ready)'
 ---
 
 # Skill: Generate Report
-
 
 This skill produces the LaTeX section files an auditor assembles into the Nethermind Overleaf report template at the end of an engagement. It runs from the GitHub-synced issues (the report's source of truth), after findings have been pushed via /sync-issues, and reuses the analysis Hex already produced during /init-audit (`overview.md`, `stats.json`, the verified protocol model in `model/protocol.json`, and the diagrams the auditor marked for the report).
 
@@ -25,15 +24,15 @@ The skill does NOT compile LaTeX itself. Sections §5 (risk methodology) and §9
 
 Every section is generated **once** as a LaTeX string, then written to two paths in `<output_dir>/report/`:
 
-| Section | `.txt` (dashboard viewer / copy-paste) | `.tex` (`\input{}` into `main.tex`) |
-|---|---|---|
-| §1 Executive Summary | `executive_summary.txt` | `01-executive-summary.tex` |
-| §2 Audited Files | `audited_files.txt` | `02-audited-files.tex` |
-| §3 Summary of Issues | `summary_of_findings.txt` | `03-summary-of-findings.tex` |
-| §4 System Overview | `system_overview.txt` | `04-system-overview.tex` |
-| §6 Issues | `findings.txt` | `06-issues.tex` |
-| §7 Documentation Evaluation | `documentation_eval.txt` | `07-documentation-eval.tex` |
-| §8 Test Suite Evaluation | `test_suite.txt` | `08-test-suite.tex` |
+| Section                     | `.txt` (dashboard viewer / copy-paste) | `.tex` (`\input{}` into `main.tex`) |
+| --------------------------- | -------------------------------------- | ----------------------------------- |
+| §1 Executive Summary        | `executive_summary.txt`                | `01-executive-summary.tex`          |
+| §2 Audited Files            | `audited_files.txt`                    | `02-audited-files.tex`              |
+| §3 Summary of Issues        | `summary_of_findings.txt`              | `03-summary-of-findings.tex`        |
+| §4 System Overview          | `system_overview.txt`                  | `04-system-overview.tex`            |
+| §6 Issues                   | `findings.txt`                         | `06-issues.tex`                     |
+| §7 Documentation Evaluation | `documentation_eval.txt`               | `07-documentation-eval.tex`         |
+| §8 Test Suite Evaluation    | `test_suite.txt`                       | `08-test-suite.tex`                 |
 
 The `.txt` and `.tex` bodies are byte-identical. The `.txt` copies power the dashboard `/report` viewer (with copy buttons); the `.tex` copies drop straight into an Overleaf `main.tex` that `\input`s the numbered files.
 
@@ -53,17 +52,18 @@ Section keys are the `.txt` basenames: `executive_summary`, `audited_files`, `su
 
 Each section has a defined **input signature** — the exact set of data it derives from. Compute a stable `sha256` over a canonical (sorted-key) JSON of that section's inputs (a `sha256sum` shell one-liner over the serialized inputs is fine):
 
-| Section | Input signature (hash over) |
-|---|---|
-| `executive_summary` | severity + resolution histograms, `stats.totals.nsloc`, all `settings.report.*` fields, and the `overview.md` bytes (the synopsis derives from it); differential: also `diff.json` `base_commit` / `head_commit` / `summary` |
-| `audited_files` | the per-file LoC results for every `project.scope` file (differential: every changed file, with its +/- counts), `repository_url`, `initial_commit` |
-| `summary_of_findings` | the ordered synced-findings list: `(id, title, severity, resolution)` each |
-| `system_overview` | `overview.md`, `model/protocol.json` and `model/diagrams/index.json` bytes, and the bytes of every `report/figures/*.png` marked `in_report` |
-| `findings` | the synced-findings full content: `(title, severity, description, code blocks, recommendation, resolution, update_from_client, root_cause.locations)` each |
-| `documentation_eval` | `settings.report.{doc_assessment,kickoff_call,client_availability}`, `project.docs_url`, and the NatSpec-presence signal (`stats.totals.comment_lines`) |
-| `test_suite` | the test-run summary (pass/fail/skip counts) and `stats.test_coverage`, `settings.report.test_assessment` |
+| Section               | Input signature (hash over)                                                                                                                                                                                                  |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `executive_summary`   | severity + resolution histograms, `stats.totals.nsloc`, all `settings.report.*` fields, and the `overview.md` bytes (the synopsis derives from it); differential: also `diff.json` `base_commit` / `head_commit` / `summary` |
+| `audited_files`       | the per-file LoC results for every `project.scope` file (differential: every changed file, with its +/- counts), `repository_url`, `initial_commit`                                                                          |
+| `summary_of_findings` | the ordered synced-findings list: `(id, title, severity, resolution)` each                                                                                                                                                   |
+| `system_overview`     | `overview.md`, `model/protocol.json` and `model/diagrams/index.json` bytes, and the bytes of every `report/figures/*.png` marked `in_report`                                                                                 |
+| `findings`            | the synced-findings full content: `(title, severity, description, code blocks, recommendation, resolution, update_from_client, root_cause.locations)` each                                                                   |
+| `documentation_eval`  | `settings.report.{doc_assessment,kickoff_call,client_availability}`, `project.docs_url`, and the NatSpec-presence signal (`stats.totals.comment_lines`)                                                                      |
+| `test_suite`          | the test-run summary (pass/fail/skip counts) and `stats.test_coverage`, `settings.report.test_assessment`                                                                                                                    |
 
 Per-run algorithm:
+
 1. Compute each section's current `inputs_hash`.
 2. If the manifest has a matching hash for that section **and both** its `.txt` and `.tex` exist on disk, **skip** it (do not regenerate, do not rewrite) and report it as `unchanged`.
 3. Otherwise regenerate the section (both `.txt` + `.tex`), update its manifest entry, and report it as `updated` (or `new` if there was no prior entry).
@@ -99,6 +99,7 @@ If `repository_url` is not set, also offer to derive it from the project's git r
 The report is generated **only** from issues that are synced to GitHub (`tracking.status === "synced"`). GitHub is the single source of truth for finding content; the local Potential/Verified columns are a staging area.
 
 Before doing anything else:
+
 - If `settings.github.repo` is not set, **abort**: "The report is generated from GitHub-synced issues. Configure `settings.github.repo` (or pass `--github-repo` to `hex init`) and run `/sync-issues` first."
 - If there are zero `synced` findings, **abort**: "No synced issues found. Verify findings, then run `/sync-issues` to push them to GitHub before generating the report."
 
@@ -109,15 +110,19 @@ Read `<output_dir>/findings.json` and `<output_dir>/tracking.json`.
 **Report findings** are findings whose tracking entry has `status: "synced"`. These are the ones that go in the report. Sort by severity (Critical → High → Medium → Low → Info), then by id within each severity.
 
 Severity histogram (count of synced findings per severity):
+
 ```
 { "Critical": N, "High": N, "Medium": N, "Low": N, "Undetermined": 0, "Info": N, "Best Practices": 0 }
 ```
+
 (`Undetermined` and `Best Practices` are not currently in Hex's severity model — render them as 0 to match the Nethermind template.)
 
 Resolution histogram (count of synced findings per `resolution` field):
+
 ```
 { "Fixed": N, "Acknowledged": N, "Mitigated": N, "Not Fixed": 0, "Unresolved": N }
 ```
+
 Findings without a `resolution` field count as `Unresolved`.
 
 ## Phase 3 — Build the protocol synopsis paragraph
@@ -129,6 +134,7 @@ Read `<output_dir>/overview.md`. Produce a roughly half-page (~120-180 words) pl
 - Close with one or two sentences on any notable edge cases the auditor wants to flag generally (an entry point that bypasses a typical gate, a non-obvious permission, etc.).
 
 Style hints:
+
 - Refer to contracts as `\texttt{ContractName}`, role constants as `\texttt{ROLE\_NAME}`, function names as `\texttt{name(...)}`.
 - Bold key terms with `\textbf{...}`.
 - No code blocks in this paragraph — those belong in the per-finding sections.
@@ -210,6 +216,7 @@ The issues are summarized in Fig.~1.
 ```
 
 Substitutions:
+
 - `<PROJECT_NAME>` ← `config.json.project.name`.
 - `<SCOPE_DESCRIPTION>` ← if a single in-scope file, `\texttt{<filename without extension>}` followed by a single-clause description from the overview; if many, `the contracts listed in Section~2`.
 - `<TOTAL_NSLOC>` ← `stats.json.totals.nsloc`.
@@ -349,6 +356,7 @@ Structure the LaTeX:
 ```
 
 Formatting rules (from gauss `to-latex.md`):
+
 - Each `\subsection{}` is preceded by `\subsectioncolor` and followed by `\black`. Subsection titles use title case.
 - Contract / function / variable / interface names in `\texttt{}`. Hex values and constants in `\texttt{}`. Standard identifiers (ERC-1271, UUPS, etc.) as-is.
 - Do not start a subsection with a bullet list — add an introductory sentence first.
@@ -411,6 +419,7 @@ If the finding has multiple `root_cause.locations[]`, list them in the **File(s)
 Finding descriptions are authored already backticked and structured (identifiers in backticks, functions as `` `name(...)` `` which the markdown→LaTeX rule turns into `\texttt{name(...)}`, and short expected/flaw/impact paragraphs). Preserve that: render the paragraph breaks as-is (blank lines between paragraphs), do not collapse a multi-paragraph description into one block.
 
 **Content the report must NOT contain** (enforced upstream at authoring time — the report renders synced GitHub content verbatim and does not rewrite it, so it must arrive clean):
+
 - No specific source line numbers ("line 56", "on lines 43, 55") in `description` / `recommendation` — code is shown via `snippet` instead.
 - No cross-references to other findings by hex id (`H-NNN`) or number/title — each finding stands alone; report readers have no hex ids.
 - No references to the proof-of-concept test or its file path.
@@ -421,23 +430,24 @@ If a synced finding still carries any of these (a legacy finding authored before
 
 Apply to `description`, `recommendation`, and `update_from_client` (in that order, on non-code-block text only — first split out fenced code blocks, then convert the prose):
 
-| Markdown | LaTeX |
-|---|---|
-| `` `text` `` | ` \texttt{text}` (leading space intentional, matches Nethermind template) |
-| `**text**` | ` \textbf{text}` |
-| `[label](url)` | ` \href{url}{label}` — if `label` contains `#`, replace with `/#` (anchors break in LaTeX otherwise) |
-| `_` (literal underscore in prose) | `\_` |
-| `^` | `\^{}` |
-| `%` (only when no `](` was present on the line — to avoid mangling URLs) | `\%` |
-| Numbered list `1. text` | `\begin{enumerate}\n \def\labelenumi{\arabic{enumi}.} \tightlist\n\item text;\n...\end{enumerate}` |
-| Bulleted list `- text` | `\begin{itemize}\n\tightlist\n\item text;\n...\end{itemize}` |
-| Fenced code block ` ```solidity ` | `\begin{minted}[linenos,firstnumber=1]{solidity}` ... `\end{minted}` — also support `python`, `typescript`, `javascript`, `cairo` (use `python` lexer), `diff`, `shell`, `rust` |
+| Markdown                                                                 | LaTeX                                                                                                                                                                           |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `` `text` ``                                                             | ` \texttt{text}` (leading space intentional, matches Nethermind template)                                                                                                       |
+| `**text**`                                                               | ` \textbf{text}`                                                                                                                                                                |
+| `[label](url)`                                                           | ` \href{url}{label}` — if `label` contains `#`, replace with `/#` (anchors break in LaTeX otherwise)                                                                            |
+| `_` (literal underscore in prose)                                        | `\_`                                                                                                                                                                            |
+| `^`                                                                      | `\^{}`                                                                                                                                                                          |
+| `%` (only when no `](` was present on the line — to avoid mangling URLs) | `\%`                                                                                                                                                                            |
+| Numbered list `1. text`                                                  | `\begin{enumerate}\n \def\labelenumi{\arabic{enumi}.} \tightlist\n\item text;\n...\end{enumerate}`                                                                              |
+| Bulleted list `- text`                                                   | `\begin{itemize}\n\tightlist\n\item text;\n...\end{itemize}`                                                                                                                    |
+| Fenced code block ` ```solidity `                                        | `\begin{minted}[linenos,firstnumber=1]{solidity}` ... `\end{minted}` — also support `python`, `typescript`, `javascript`, `cairo` (use `python` lexer), `diff`, `shell`, `rust` |
 
 End list items with `;` (replace trailing `.` with `;`). Last item still ends with `;`.
 
 These conversion rules match the spirit of the Python script `create-section-findings.py` referenced by the auditor — port that semantically into these instructions rather than calling it. The same rules apply to the System Overview prose in Phase 7.
 
 ### Severity-display mapping
+
 - `Critical` → `Critical`
 - `High` → `High`
 - `Medium` → `Medium`
@@ -449,6 +459,7 @@ These conversion rules match the spirit of the Python script `create-section-fin
 Write to `documentation_eval.txt` **and** `07-documentation-eval.tex`.
 
 Determine what documentation was available:
+
 - NatSpec presence: infer from `stats.json.totals.comment_lines` (a high comment ratio suggests NatSpec) and by skimming 2-3 in-scope files from `config.json.project.scope`.
 - README / external docs: `config.json.project.docs_url` if set, and any README in the repo describing the in-scope system.
 - Kick-off call: only if `settings.report.kickoff_call` is set (append its text as the focus).
@@ -514,6 +525,7 @@ Then, after the preamble, emit the client-specific `tcolorbox` (this part IS AI-
 Write to `test_suite.txt` **and** `08-test-suite.tex`.
 
 **Step 1 — run the test suite and capture the output.** Detect the framework in `project.project_dir` and run the tests, capturing the summary (not the full verbose log):
+
 - Foundry (a `foundry.toml` exists): `forge test` from the project dir. Parse the tail: the per-suite `Suite result: ok. N passed; M failed; K skipped` lines and the final `Ran N test suites ...: X tests passed, Y failed, Z skipped` totals.
 - Hardhat (a `hardhat.config.*` exists): `npx hardhat test`; parse the mocha `N passing / M failing / K pending` summary.
 - If neither is present, or the run cannot build, record that tests could not be executed (with the short reason) and continue — do not abort the whole report.
@@ -521,6 +533,7 @@ Write to `test_suite.txt` **and** `08-test-suite.tex`.
 Keep totals only: passed, failed, skipped, and the number of suites/files. Do not paste the full stdout.
 
 **Step 2 — read coverage** from `stats.json.test_coverage`:
+
 - `status === "available"`: use `overall_line_pct`, `overall_branch_pct`, and `per_contract[]`.
 - `status !== "available"` (`failed` / `skipped` / null): state plainly that coverage could not be collected (include `failure_reason` if present) and lean on the qualitative read.
 

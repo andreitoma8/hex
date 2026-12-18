@@ -12,7 +12,7 @@ Use `npx --no-install hex …` for every Hex command.
 
 The CLI enforces this; agents cannot override it:
 
-- **Reproduced → Verified** only when the PoC **passes** and **asserts the impact**, and the finding **passes the reality gate** (it is true *and* a security issue, not by design, not self-inflicted, not out of scope).
+- **Reproduced → Verified** only when the PoC **passes** and **asserts the impact**, and the finding **passes the reality gate** (it is true _and_ a security issue, not by design, not self-inflicted, not out of scope).
 - **Refuted → Rejected** only when **two independent refuter agents** both cite the code that blocks the attack.
 - Everything else stays in **Potential** with its verdict (`uncertain`) and memo. The auditor decides.
 

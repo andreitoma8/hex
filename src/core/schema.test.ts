@@ -109,7 +109,6 @@ describe('FindingsSchema', () => {
     const result = FindingsSchema.safeParse(findings);
     expect(result.success).toBe(true);
   });
-
 });
 
 describe('ComparisonSchema', () => {
@@ -257,7 +256,6 @@ describe('GithubSyncStatusSchema', () => {
   });
 });
 
-
 describe('ConfigSchema differential mode', () => {
   const base = {
     version: '1.0',
@@ -291,7 +289,9 @@ describe('ConfigSchema differential mode', () => {
   });
 
   it('rejects an unknown mode', () => {
-    expect(ConfigSchema.safeParse({ ...base, project: { ...base.project, mode: 'partial' } }).success).toBe(false);
+    expect(
+      ConfigSchema.safeParse({ ...base, project: { ...base.project, mode: 'partial' } }).success,
+    ).toBe(false);
   });
 });
 
@@ -307,7 +307,15 @@ describe('PriorFindingsSchema', () => {
     const r = PriorFindingsSchema.parse({
       imported_at: '2026-11-03T00:00:00Z',
       source_path: '/old/report.pdf',
-      findings: [{ id: 'M-01', title: 't', severity: 'Medium', locations: [{ file: 'src/Vault.sol' }], source: 'report' }],
+      findings: [
+        {
+          id: 'M-01',
+          title: 't',
+          severity: 'Medium',
+          locations: [{ file: 'src/Vault.sol' }],
+          source: 'report',
+        },
+      ],
     });
     expect(r.findings[0].description).toBe('');
   });

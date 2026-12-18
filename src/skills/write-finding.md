@@ -1,15 +1,15 @@
 ---
-description: "Write a manual issue as a Potential card on the board (pending validation)"
+description: 'Write a manual issue as a Potential card on the board (pending validation)'
 ---
 
 # Skill: Write Finding
-
 
 This skill records a manual issue that the auditor has spotted during review. The issue lands on the dashboard's Issues board as a **Potential** card with `status: "pending_validation"` and `source: "manual"`. The auditor promotes it to Verified later (via drag-drop on the board, or by running `/validate-finding <id>` which produces a validation memo and optional PoC).
 
 ## Context Assembly
 
 Read:
+
 - The issue description provided by the auditor.
 - The relevant source code.
 - `<output_dir>/findings.json` and `<output_dir>/tracking.json` — to check for duplicates (ids are allocated by `hex issue new`, never hand-assigned).
@@ -36,11 +36,11 @@ Assess severity directly based on impact and exploitability:
 
 Cross-reference both before assigning a severity.
 
-| | Low Impact | Medium Impact | High Impact |
-|---|---|---|---|
-| **High Likelihood** | Medium | High | Critical |
-| **Medium Likelihood** | Low | Medium | High |
-| **Low Likelihood** | Info | Low | Medium |
+|                       | Low Impact | Medium Impact | High Impact |
+| --------------------- | ---------- | ------------- | ----------- |
+| **High Likelihood**   | Medium     | High          | Critical    |
+| **Medium Likelihood** | Low        | Medium        | High        |
+| **Low Likelihood**    | Info       | Low           | Medium      |
 
 **Impact:** High = direct fund loss / permanent state corruption / full bypass of critical access control. Medium = temporary DoS, griefing with cost, incorrect accounting that compounds, or partial access bypass. Low = minor inefficiency, cosmetic, best-practice deviation.
 
@@ -60,9 +60,7 @@ The `id`, `poc`, and `created_at` fields are managed by `hex issue new` (see Act
   "category": "<e.g., Math / Rounding, Access Control, Reentrancy, Oracle Manipulation>",
   "description": "<short structured paragraphs (expected behavior, the flaw, the impact) with a fenced solidity snippet and every identifier backticked as `name(...)`; no headings or bold section labels — see Description format below>",
   "root_cause": {
-    "locations": [
-      { "file": "<path>", "snippet": "<relevant code>" }
-    ]
+    "locations": [{ "file": "<path>", "snippet": "<relevant code>" }]
   },
   "poc": {
     "status": "not_started",
@@ -94,7 +92,7 @@ The finding is rendered inline after `**Description**:` in the report, so it mus
 - **Split into short paragraphs that separate the parts of the finding.** Cover, in order, how the code is supposed to work (the expected behavior or spec), what is wrong (the flaw), and the impact. Give each its own short paragraph rather than one dense block. Look at how a clean finding reads: a paragraph of context/expected behavior, the offending code, then a paragraph on what breaks and why it matters.
 - **No markdown headings and no bold section labels.** The separation is paragraph breaks, not headers. Do not write `#`/`##`, and do not introduce paragraphs with `**Summary**:`, `**Impact**:`, `**Details**:`, `**Affected code**:` or similar labels — those read as machine-generated. Let the prose carry the structure.
 - **Backtick every Solidity identifier** so the report renders it in monospace. Functions are written as `` `functionName(...)` `` with the literal `(...)`, e.g. `` `deposit(...)` ``, `` `sweepTreasury(...)` ``. Contracts, interfaces, variables, constants, and hex/number literals get plain backticks: `` `CardinalExchange` ``, `` `undeployedLpCapital` ``, `` `feeBps` ``. Standard names (ERC-4626, UUPS, ERC-20) stay as plain text. Never leave a bare identifier in the prose.
-- **Show the offending code.** Include a fenced ```` ```solidity ```` block of the relevant lines (with `@audit-issue` comments per the Code Block Formatting Rules below) rather than describing the code only in words. Keep it minimal — just what's needed to see the issue.
+- **Show the offending code.** Include a fenced ` ```solidity ` block of the relevant lines (with `@audit-issue` comments per the Code Block Formatting Rules below) rather than describing the code only in words. Keep it minimal — just what's needed to see the issue.
 - Affected file paths belong in `--file` (the File(s) line), not narrated in the description.
 - **Be concise within the structure.** Short paragraphs, no padding, don't restate the title or repeat the recommendation. Readable and specific beats long.
 
@@ -103,7 +101,7 @@ The finding is rendered inline after `**Description**:` in the report, so it mus
 The description, recommendation, and title end up verbatim in the client's published report. Keep them free of anything that only makes sense inside Hex or that rots when the code moves:
 
 - **Stand alone — no cross-references to other findings.** Never point at another issue by its Hex id (`H-NNN`) or by its number/title ("see H-005", "as in the previous finding"). Report readers have no Hex ids and sections get reordered. If two issues share a mechanism, describe that mechanism inline in each.
-- **No line numbers — show the code.** Do not cite specific source lines ("line 56", "on lines 43, 55"). Line numbers drift the moment code or comments change. Instead embed a minimal fenced ```` ```solidity ```` block in the description showing the relevant code, and refer to it by function or variable name in the prose. (The report renders those blocks; it also renders `root_cause.locations[].snippet` when a materialized finding carries one.)
+- **No line numbers — show the code.** Do not cite specific source lines ("line 56", "on lines 43, 55"). Line numbers drift the moment code or comments change. Instead embed a minimal fenced ` ```solidity ` block in the description showing the relevant code, and refer to it by function or variable name in the prose. (The report renders those blocks; it also renders `root_cause.locations[].snippet` when a materialized finding carries one.)
 - **No PoC references.** Do not name or link the proof-of-concept test or its path. The PoC belongs in the validation memo (`poc.validation_memo`), which the report never renders.
 
 ## Code Block Formatting Rules (STRICT)
@@ -111,12 +109,15 @@ The description, recommendation, and title end up verbatim in the client's publi
 When including code snippets in the finding:
 
 ### Never modify original code
+
 Only allowed modifications: `@audit` / `@audit-issue` comments and `// ....` to indicate omitted lines.
 
 ### Comment placement
+
 Add comments on a **separate line above** the affected line. Never inline.
 
 **CORRECT:**
+
 ```solidity
 // ....
 // @audit-issue This calculation is vulnerable to rounding errors.
@@ -124,6 +125,7 @@ uint256 shares = assets.mulDiv(totalSupply, totalAssets, Math.Rounding.Down);
 ```
 
 ### Comment style
+
 All inserted audit comments must be full sentences starting with a capital letter and ending with a period.
 
 ## Actions
@@ -131,16 +133,20 @@ All inserted audit comments must be full sentences starting with a capital lette
 Persist through the `hex issue` CLI — never hand-edit `findings.json` or `tracking.json`. The CLI allocates the uniform `H-NNN` id, writes the tracking entry (`status: pending_validation`, `source: manual`), and creates the findings.json skeleton.
 
 1. **Create the issue** — pass `--file` once per affected file so the **File(s)** line is populated (repeatable). Do **not** narrate the affected files in the description instead:
+
    ```bash
    npx --no-install hex issue new --source manual --title "<concise title>" --severity <Severity> \
      --file src/Foo.sol [--file src/Bar.sol]
    ```
+
    This prints the allocated id (e.g. `H-007`). Capture it.
 
 2. **Fill the fields** (write the description and recommendation to temp files first, to preserve newlines):
+
    ```bash
    npx --no-install hex issue patch <id> --description-file /tmp/<id>_desc.md --recommendation-file /tmp/<id>_reco.md
    ```
+
    The description must be self-contained (what the issue is, why it exists, the impact) and follow the **Description format** rules below. The recommendation is prose only, hedged (`Consider...`), no code.
 
 3. **Run the duplicate gate** (Step 0) on the filled card.

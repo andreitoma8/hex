@@ -19,7 +19,13 @@ Normalize the previous audit's findings into `.hex/previous-audit/findings.json`
       "status": "<prior board status, when known>",
       "description": "…",
       "recommendation": "…",
-      "locations": [{ "file": "src/Vault.sol", "function": "withdraw", "snippet": "<the vulnerable code as the prior report showed it>" }],
+      "locations": [
+        {
+          "file": "src/Vault.sol",
+          "function": "withdraw",
+          "snippet": "<the vulnerable code as the prior report showed it>"
+        }
+      ],
       "source": "hex | report"
     }
   ]

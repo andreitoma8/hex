@@ -62,7 +62,8 @@ export const ERROR_HINTS: Record<ErrorCode, ErrorHint> = {
     fix: 'Run `hex init --scope "<globs>" --commit <hash>` first.',
   },
   'project.foundry-missing': {
-    cause: 'foundry.toml is missing — Hex can analyse Hardhat too but coverage/build verification rely on Foundry.',
+    cause:
+      'foundry.toml is missing — Hex can analyse Hardhat too but coverage/build verification rely on Foundry.',
     fix: 'Add a foundry.toml or run with --no-verify to skip the build check.',
   },
   'output.dir.unwritable': {
@@ -122,9 +123,7 @@ export function isHexError(err: unknown): err is HexError {
 }
 
 export function formatHexError(err: HexError): string {
-  const lines = [
-    `${chalk.red('✖')} ${chalk.bold(err.hint.cause)}`,
-  ];
+  const lines = [`${chalk.red('✖')} ${chalk.bold(err.hint.cause)}`];
   if (err.detail) {
     lines.push(`  ${chalk.dim(err.detail)}`);
   }

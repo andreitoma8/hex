@@ -13,9 +13,11 @@ Use `npx --no-install hex …` for every Hex command.
 1. **Check the model.** If `.hex/model/protocol.json` is missing, stop and tell the auditor to run `/init-audit` first: the guide explains the verified model and cannot exist without it.
 
 2. **Normal-flow diagram.** Read `.hex/model/diagrams/index.json`. If no entry has `type: "flow"`, spawn **one** diagram composer with `{view}` set to `flow`. The prompt is `.claude/skills/init-audit/references/agents/diagram-composer.md`; Glob for it if that path is missing. When it finishes:
+
    ```bash
    npx --no-install hex diagram build
    ```
+
    If the spec is invalid, send the error back to the composer (SendMessage) and rebuild.
 
 3. **Guide.** Spawn **one** guide writer with the prompt `.claude/skills/init-audit/references/agents/guide-writer.md`. It writes `.hex/model/guide.json` and runs `npx --no-install hex model validate` until the guide passes. If `guide.json` already exists, tell the writer to replace it: it may keep wording that is still accurate.

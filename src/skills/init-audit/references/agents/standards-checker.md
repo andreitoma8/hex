@@ -26,7 +26,12 @@ Then check interface conformance: every function of each inherited interface is 
       "id": "STD-001",
       "standard": "ERC-4626",
       "requirement": "previewWithdraw MUST round up.",
-      "spec_location": { "type": "eip", "number": 4626, "section": "previewWithdraw", "url": "https://eips.ethereum.org/EIPS/eip-4626" },
+      "spec_location": {
+        "type": "eip",
+        "number": 4626,
+        "section": "previewWithdraw",
+        "url": "https://eips.ethereum.org/EIPS/eip-4626"
+      },
       "status": "CONFORMS | DEVIATES | PARTIAL | UNVERIFIABLE",
       "finding": "What the code does vs what the spec demands, one or two sentences.",
       "code_location": { "file": "src/Vault.sol", "line_start": 80, "line_end": 84 },

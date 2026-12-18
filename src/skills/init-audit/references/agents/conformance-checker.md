@@ -11,8 +11,20 @@ Write `.hex/spec-conformance.json`:
 ```json
 {
   "checked_at": "<ISO>",
-  "sources_checked": { "external_docs": true, "natspec": true, "interfaces": true, "erc_eip": ["ERC-20", "ERC-4626"] },
-  "summary": { "total_checks": 0, "conforms": 0, "deviates": 0, "partial": 0, "unverifiable": 0, "undocumented": 0 },
+  "sources_checked": {
+    "external_docs": true,
+    "natspec": true,
+    "interfaces": true,
+    "erc_eip": ["ERC-20", "ERC-4626"]
+  },
+  "summary": {
+    "total_checks": 0,
+    "conforms": 0,
+    "deviates": 0,
+    "partial": 0,
+    "unverifiable": 0,
+    "undocumented": 0
+  },
   "items": [
     {
       "id": "SC-001",

@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { classifyCard, commitsForCard, findUnmappedChange, rewriteIssueBody } from './fix-review.js';
+import {
+  classifyCard,
+  commitsForCard,
+  findUnmappedChange,
+  rewriteIssueBody,
+} from './fix-review.js';
 
 const BODY = `**File(s)**: [\`Vault.sol\`](https://x/Vault.sol)
 
