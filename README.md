@@ -71,6 +71,8 @@ hex claude      # installs the skills and registers the Hex MCP server in .mcp.j
 claude          # approve the "hex" MCP server once when asked
 ```
 
+The audited code is untrusted and `forge test` runs it. `hex claude --sandbox` (or `hex init --sandbox`) turns on Claude Code's Bash sandbox for the project in `.claude/settings.local.json`; on Linux it needs `bubblewrap` and `socat`.
+
 Inside Claude Code:
 
 ```

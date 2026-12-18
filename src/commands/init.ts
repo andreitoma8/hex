@@ -9,6 +9,7 @@ import { runForge, detectTools } from '../core/external-tools.js';
 import { parseSolidity, extractSolidityVersion } from '../parsers/solidity-parser.js';
 import { copySkillsToClaudeFormat, getClaudeSkillsDir } from '../core/skills.js';
 import { ensureMcpConfig } from '../core/mcp-config.js';
+import { ensureSandboxConfig, SANDBOX_REQUIREMENTS } from '../core/sandbox-config.js';
 import { ProgressTracker } from '../core/progress.js';
 import { HexError, reportError } from '../core/errors.js';
 import { headCommit, isGitRepo, resolveCommit } from '../core/git.js';
@@ -31,6 +32,10 @@ export const initCommand = new Command('init')
     "Differential mode: the previous engagement's .hex/ folder or its report (PDF/MD)",
   )
   .option('--no-verify', 'Skip build verification')
+  .option(
+    '--sandbox',
+    "Run Claude Code's Bash sandbox in this project (written to .claude/settings.local.json)",
+  )
   .action(async (opts) => {
     const STEPS = [
       'detect project',
@@ -39,6 +44,7 @@ export const initCommand = new Command('init')
       'detect solidity version',
       'create config',
       'copy skills',
+      'claude sandbox',
       'verify build',
       'write CLAUDE.md',
     ];
@@ -227,6 +233,14 @@ export const initCommand = new Command('init')
       const skillsResult = copySkillsToClaudeFormat({ targetDir: claudeSkillsDir });
       ensureMcpConfig(projectDir);
       tracker.update('copy skills', 'ok', `${skillsResult.updated + skillsResult.added} skill(s)`);
+
+      if (opts.sandbox) {
+        tracker.update('claude sandbox', 'running');
+        const sandbox = ensureSandboxConfig(projectDir);
+        tracker.update('claude sandbox', 'ok', `.claude/settings.local.json (${sandbox})`);
+      } else {
+        tracker.update('claude sandbox', 'skipped', 'use --sandbox');
+      }
 
       // Create subdirectories
       for (const subdir of ['validations', 'ai-results']) {
@@ -430,6 +444,7 @@ Apply these to every skill output without being reminded.
       logger.success('Audit initialized');
       logger.info(`Config: ${normalizePath(path.join(outputDir, 'config.json'))}`);
       logger.info(`Output: ${normalizePath(outputDir)}`);
+      if (opts.sandbox) logger.info(SANDBOX_REQUIREMENTS);
       logger.info('');
       logger.info('Next steps:');
       logger.dim('  hex analyze     # Stats + exact compiler facts (+ diff in differential mode)');
