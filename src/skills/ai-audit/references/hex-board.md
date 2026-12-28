@@ -13,7 +13,7 @@ Hex's report standard, because the board's text ends up verbatim in the client's
 
 **Never** hand-edit `.hex/tracking.json` or `.hex/findings.json` — cards go through
 `npx --no-install hex issue`, leads through `npx --no-install hex note lead`. **Never** move a card to Verified, and never
-run `/validate-finding` or `/sync-issues` from here: those are the auditor's calls.
+run `/validate-finding` from here: those are the auditor's calls.
 
 ---
 
@@ -79,7 +79,7 @@ one record. Ids continue from the highest `AI-NNN` already in the file (`AI-001`
   "confidence": "high | medium | low",
   "category": "<auditor-style category, e.g. Reentrancy, Access Control, Math / Rounding>",
   "raw_category": "<the bug-class segment of the key, verbatim>",
-  "description": "<Hex description standard, below>",
+  "description": "<Hex finding standard, below>",
   "recommendation": "<prose only, 'Consider ...', 1-2 sentences, no code>",
   "affected_code": [{ "file": "<path>", "snippet": "<the offending code>" }]
 }
@@ -115,32 +115,19 @@ It says how sure the scan is that the bug is real. It is **not** severity.
   specific but realistic conditions or timing. Low = unlikely conditions, complex multi-step
   setup, or unprofitable.
 
-**title** — the digest's title is a good start. Keep it concise and descriptive, backtick
-identifiers, no em dashes, no confidence score.
+**title, description, recommendation** — rewrite them to the one Hex finding standard, which every
+source meets: Read `.claude/skills/write-finding/references/finding-standard.md`
+once before you write the records. Three points are specific to this scan:
 
-**description** — the digest's Description is one Simplified-English sentence. The board needs
-the Hex standard, which every source (manual, AuditAgent, conformance, GitHub) meets:
+- The digest's title and one-sentence Description are a starting point, not the text. The digest's
+  Fix gives the direction for the recommendation, as prose; when it has Option A / Option B, name
+  both directions. A finding below 75 has no Fix: write the direction its Description implies.
+- The text never mentions the scan, its agents or its confidence score.
+- Skip the reader review here. `/prevalidate` and `/validate-finding` run it on the cards that
+  become Verified.
 
-- **Short paragraphs that separate the parts:** how the code is supposed to work (expected
-  behavior), what is wrong (the flaw), and the impact. Not one dense block.
-- **No markdown headings and no bold section labels** (`**Summary**:`, `**Impact**:`). The
-  separation is paragraph breaks.
-- **Backtick every Solidity identifier.** Functions as `` `functionName(...)` `` with the literal
-  `(...)`; contracts, variables and constants in plain backticks. Standard names (ERC-4626, UUPS)
-  stay plain.
-- **Show the offending code** in a minimal fenced ```` ```solidity ```` block. Never modify the
-  original code: the only additions allowed are `// ....` for omitted lines and a
-  `// @audit-issue <full sentence>.` comment on its own line **above** the affected line.
-- **No line numbers, no confidence scores, no PoC references, no cross-references** to other
-  findings (`H-NNN`, "the previous finding"), no em dashes. The text must stand alone in a report.
-
-**recommendation** — turn the Fix into a suggestion: start with *Consider...*, *One option
-is...* or *The team may want to...*; 1-2 sentences; prose only, no code or diff. When the digest
-had Option A / Option B fixes, name both directions in prose. A finding below 75 has no Fix:
-write the direction its Description implies.
-
-**affected_code** — one entry per affected file, with the snippet of the offending lines (same
-code-block rules as above). This is what fills the card's File(s) line and the report's code.
+**affected_code** — one entry per affected file, with the snippet of the offending lines (the
+standard's code-block rules). This is what fills the card's File(s) line and the report's code.
 
 ## Step 5 — File the cards
 

@@ -1,6 +1,5 @@
 /**
- * Fix review: pure helpers (classification, commit mapping, GitHub body
- * rewriting). Orchestration with git/forge lives in src/commands/fix-review.ts.
+ * Fix review: pure helpers (classification, commit mapping). Orchestration with git/forge lives in src/commands/fix-review.ts.
  */
 import type { FixReviewCard } from '../types/index.js';
 
@@ -56,48 +55,13 @@ export function classifyCard(input: {
   };
 }
 
-/** Commits whose message cites the card id (`H-012`) or its GitHub issue (`#12`, `fixes #12`). */
+/** Commits whose message cites the card id (`H-012`). */
 export function commitsForCard(
   commits: Array<{ sha: string; subject: string; body?: string }>,
-  card: { id: string; github_issue?: number },
+  card: { id: string },
 ): string[] {
   const idRe = new RegExp(`\\b${card.id}\\b`);
-  const ghRe = card.github_issue ? new RegExp(`#${card.github_issue}\\b`) : null;
-  return commits
-    .filter((c) => {
-      const text = `${c.subject}\n${c.body ?? ''}`;
-      return idRe.test(text) || (ghRe ? ghRe.test(text) : false);
-    })
-    .map((c) => c.sha);
-}
-
-const STATUS_RE = /(\*\*Status\*\*:)[^\n]*(\n|$)/;
-const UPDATE_RE = /(\*\*Update from the client\*\*:)[\s\S]*$/;
-
-/**
- * Rewrite only the Status and "Update from the client" fields of a Hex-format
- * issue body; every other byte is preserved. Missing fields are appended in
- * template order.
- */
-export function rewriteIssueBody(
-  body: string,
-  fields: { status?: string; update?: string },
-): string {
-  let out = body;
-  if (fields.status !== undefined) {
-    if (STATUS_RE.test(out))
-      out = out.replace(
-        STATUS_RE,
-        (_m, label: string, nl: string) => `${label} ${fields.status}${nl}`,
-      );
-    else out = `${out.replace(/\s*$/, '')}\n\n**Status**: ${fields.status}\n`;
-  }
-  if (fields.update !== undefined) {
-    if (UPDATE_RE.test(out))
-      out = out.replace(UPDATE_RE, (_m, label: string) => `${label} ${fields.update}\n`);
-    else out = `${out.replace(/\s*$/, '')}\n\n**Update from the client**: ${fields.update}\n`;
-  }
-  return out;
+  return commits.filter((c) => idRe.test(`${c.subject}\n${c.body ?? ''}`)).map((c) => c.sha);
 }
 
 /**

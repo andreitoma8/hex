@@ -6,7 +6,7 @@
  * server runtime (resolves outputDir via process.cwd()).
  *
  * The single source of truth for: materializing a findings.json entry from a
- * source-specific record (conformance / auditagent / ai-audit / github /
+ * source-specific record (conformance / auditagent / ai-audit /
  * prior-audit), routing edits
  * between findings.json and tracking.json, and column→status mapping.
  *
@@ -72,7 +72,6 @@ export interface Finding {
   created_at: string;
   update_from_client?: string;
   resolution?: Resolution;
-  github?: Record<string, unknown>;
   source_ref?: string | null;
   [k: string]: unknown;
 }
@@ -90,15 +89,6 @@ export interface TrackingEntry {
   source_ref?: string | null;
   notes: string;
   [k: string]: unknown;
-}
-
-export interface GithubLink {
-  issue_number: number;
-  issue_url: string;
-  state: 'open' | 'closed';
-  last_synced_at: string;
-  sync_status: string;
-  comments: unknown[];
 }
 
 interface FindingsFile {
@@ -129,8 +119,11 @@ function writeJson(file: string, data: unknown): void {
 function loadFindings(outputDir: string): FindingsFile {
   return readJson<FindingsFile>(path.join(outputDir, 'findings.json')) ?? { findings: [] };
 }
-function loadTracking(outputDir: string): TrackingFile {
-  return readJson<TrackingFile>(path.join(outputDir, 'tracking.json')) ?? { findings: [] };
+export function loadTracking(outputDir: string): TrackingFile {
+  const file = readJson<TrackingFile>(path.join(outputDir, 'tracking.json')) ?? { findings: [] };
+  // Hex up to 0.9.0 could sync cards to GitHub and lock them as `synced`. They are Verified cards.
+  for (const t of file.findings) if (t.status === 'synced') t.status = 'verified';
+  return file;
 }
 
 // ─── Validation ─────────────────────────────────────────────────────
@@ -148,7 +141,7 @@ export function isValidResolution(v: unknown): v is Resolution {
  * Allocate the next uniform issue id (`H-001`, `H-002`, ...). Scans both
  * findings.json and tracking.json for the highest `H-<n>` so every creator
  * (init-audit conformance materialization, write-finding, ingest-aa-report,
- * sync-issues pull) agrees on a single sequential namespace.
+ * ai-audit) agrees on a single sequential namespace.
  */
 export function allocateId(outputDir: string): string {
   let max = 0;
@@ -240,7 +233,6 @@ export type IssueSource =
   | 'conformance'
   | 'auditagent'
   | 'ai-audit'
-  | 'github'
   | 'prior-audit'
   | 'invariant';
 
@@ -249,7 +241,6 @@ export const ISSUE_SOURCES: readonly IssueSource[] = [
   'conformance',
   'auditagent',
   'ai-audit',
-  'github',
   'prior-audit',
   'invariant',
 ];
@@ -257,7 +248,7 @@ export const ISSUE_SOURCES: readonly IssueSource[] = [
 /** Sources whose cards start `unverified` (machine-generated, not yet triaged). */
 const UNVERIFIED_SOURCES = new Set<IssueSource>(['auditagent', 'ai-audit', 'invariant']);
 
-type RecordSource = 'auditagent' | 'ai-audit' | 'github';
+type RecordSource = 'auditagent' | 'ai-audit';
 
 function recordFileFor(outputDir: string, kind: RecordSource): string {
   switch (kind) {
@@ -265,13 +256,11 @@ function recordFileFor(outputDir: string, kind: RecordSource): string {
       return path.join(outputDir, 'ai-results', 'auditagent', 'findings.json');
     case 'ai-audit':
       return path.join(outputDir, 'ai-results', 'ai-audit', 'findings.json');
-    case 'github':
-      return path.join(outputDir, 'external', 'github', 'findings.json');
   }
 }
 
-/** Build a findings.json record from an ai-results or external/github record, keyed by source_ref. */
-function findingFromAiOrGithub(
+/** Build a findings.json record from an ai-results record, keyed by source_ref. */
+function findingFromAiRecord(
   outputDir: string,
   id: string,
   kind: RecordSource,
@@ -280,9 +269,7 @@ function findingFromAiOrGithub(
 ): Finding | null {
   const nested = recordFileFor(outputDir, kind);
   const file = readJson<{ findings?: Array<Record<string, unknown>> }>(nested);
-  const rec = file?.findings?.find(
-    (r) => r.id === ref || String(r.issue_number ?? '') === ref || r.id === `github-${ref}`,
-  );
+  const rec = file?.findings?.find((r) => r.id === ref);
   if (!rec) return null;
   const f = newEmptyFinding(id, (rec.severity as Severity) ?? tracking?.severity ?? 'Info');
   f.title = String(rec.title ?? tracking?.title ?? id);
@@ -368,8 +355,7 @@ function materialize(
       return findingFromConformance(outputDir, id, ref, tracking);
     case 'auditagent':
     case 'ai-audit':
-    case 'github':
-      return findingFromAiOrGithub(outputDir, id, source, ref, tracking);
+      return findingFromAiRecord(outputDir, id, source, ref, tracking);
     case 'prior-audit':
       return findingFromPriorAudit(outputDir, id, ref, tracking);
     case 'invariant':
@@ -420,9 +406,6 @@ export function ensureFindingExists(outputDir: string, id: string): Finding {
  * /validate-finding skill, which the auditor invokes deliberately — a drag-drop
  * on the board should never silently rewrite .sol files.
  */
-const SYNCED_LOCK_MSG =
-  'Issue is synced to GitHub and is read-only in Hex. Edit it on GitHub, then run /sync-issues to pull the changes.';
-
 export function moveIssue(
   outputDir: string,
   id: string,
@@ -430,15 +413,7 @@ export function moveIssue(
   duplicateOf?: string,
 ): TrackingEntry {
   const nextStatus = COLUMN_TO_STATUS[column];
-  // `synced` is reachable only via markSynced (the /sync-issues path), never drag/move.
-  if (!nextStatus) {
-    throw new Error(
-      `Invalid column: ${column}. The "synced" column is reached only via /sync-issues.`,
-    );
-  }
-
-  const current = loadTracking(outputDir).findings.find((t) => t.id === id);
-  if (current?.status === 'synced') throw new Error(SYNCED_LOCK_MSG);
+  if (!nextStatus) throw new Error(`Invalid column: ${column}`);
 
   // Promoting to Verified should make the issue reportable.
   if (column === 'verified') ensureFindingExists(outputDir, id);
@@ -510,9 +485,6 @@ export function patchIssue(
     throw new Error('No editable fields supplied');
   }
 
-  const current = loadTracking(outputDir).findings.find((t) => t.id === id);
-  if (current?.status === 'synced') throw new Error(SYNCED_LOCK_MSG);
-
   const finding = ensureFindingExists(outputDir, id);
   const findings = loadFindings(outputDir);
   const target = findings.findings.find((f) => f.id === id) ?? finding;
@@ -565,7 +537,7 @@ export function createIssue(outputDir: string, input: CreateIssueInput): string 
   const status = UNVERIFIED_SOURCES.has(input.source) ? 'unverified' : 'pending_validation';
 
   // Materialize the full finding from the source record when source_ref
-  // resolves (conformance / auditagent / ai-audit / github / prior-audit), so the board shows the real
+  // resolves (conformance / auditagent / ai-audit / prior-audit), so the board shows the real
   // description immediately. Fall back to a titled skeleton otherwise.
   let f = materialize(outputDir, id, input.source, input.source_ref ?? '');
   if (!f) {
@@ -603,75 +575,6 @@ export function createIssue(outputDir: string, input: CreateIssueInput): string 
   writeJson(path.join(outputDir, 'tracking.json'), tracking);
 
   return id;
-}
-
-// ─── Sync (the only producer of status: 'synced') ───────────────────
-
-export interface SyncFields {
-  title?: string;
-  severity?: Severity;
-  description?: string;
-  recommendation?: string;
-  resolution?: Resolution | '';
-  update_from_client?: string;
-}
-
-/**
- * Mark an issue as synced to GitHub: set status to `synced`, write the github
- * block, and overwrite finding fields from GitHub (GitHub is the source of
- * truth once synced). Used by /sync-issues for both push-confirm (after
- * `gh issue create`) and pull-update (GitHub edits → local). This is the only
- * function that produces `status: 'synced'`.
- */
-export function markSynced(
-  outputDir: string,
-  id: string,
-  github: GithubLink,
-  fields: SyncFields = {},
-): Finding {
-  const finding = ensureFindingExists(outputDir, id);
-  const findings = loadFindings(outputDir);
-  const target = findings.findings.find((f) => f.id === id) ?? finding;
-
-  if (fields.title != null) target.title = fields.title;
-  if (fields.severity != null && isValidSeverity(fields.severity))
-    target.severity = fields.severity;
-  if (fields.description != null) target.description = fields.description;
-  if (fields.recommendation != null) target.recommendation = fields.recommendation;
-  if (fields.update_from_client != null) target.update_from_client = fields.update_from_client;
-  if (fields.resolution != null) {
-    if (fields.resolution === '') delete target.resolution;
-    else if (isValidResolution(fields.resolution)) target.resolution = fields.resolution;
-  }
-  target.github = { ...github };
-  writeJson(path.join(outputDir, 'findings.json'), findings);
-
-  const tracking = loadTracking(outputDir);
-  let entry = tracking.findings.find((t) => t.id === id);
-  if (!entry) {
-    entry = {
-      id,
-      title: target.title,
-      severity: target.severity,
-      source: 'github',
-      status: 'synced',
-      poc_status: target.poc?.status ?? 'not_started',
-      poc_file: target.poc?.file ?? null,
-      duplicates: [],
-      duplicate_of: null,
-      source_ref: String(github.issue_number),
-      notes: '',
-    };
-    tracking.findings.push(entry);
-  } else {
-    entry.status = 'synced';
-    entry.title = target.title;
-    entry.severity = target.severity;
-    if (entry.source_ref == null) entry.source_ref = String(github.issue_number);
-  }
-  writeJson(path.join(outputDir, 'tracking.json'), tracking);
-
-  return target;
 }
 
 // ─── Validation (PoC results, agent pre-validation) ─────────────────
@@ -716,13 +619,9 @@ export function recordValidation(
 ): { finding: Finding; movedTo: 'verified' | 'rejected' | null } {
   const current = loadTracking(outputDir).findings.find((t) => t.id === id);
   if (!current) throw new Error(`No issue ${id}`);
-  // PoC and validation results are local evidence that never reaches the GitHub
-  // body (sync rewrites only content fields), so a synced card accepts them;
-  // only its column is locked. Fix review depends on PoCs for synced cards.
-  const synced = current.status === 'synced';
 
   ensureFindingExists(outputDir, id);
-  const target = opts.autoMove && !synced ? autoMoveTarget(v) : null;
+  const target = opts.autoMove ? autoMoveTarget(v) : null;
   const at = new Date().toISOString();
   const validation = {
     verdict: v.verdict,

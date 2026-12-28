@@ -44,6 +44,19 @@ describe('copySkillsToClaudeFormat', () => {
     expect(manifest.skills.sort()).toEqual(['ai-audit', 'write-finding']);
   });
 
+  it('upgrades a single-file skill to a directory skill with references', () => {
+    copySkillsToClaudeFormat({ targetDir: target, bundledDir: bundled });
+    fs.rmSync(path.join(bundled, 'write-finding.md'));
+    write(path.join(bundled, 'write-finding', 'SKILL.md'), '# write v2');
+    write(path.join(bundled, 'write-finding', 'references', 'finding-standard.md'), 'standard');
+
+    const r = copySkillsToClaudeFormat({ targetDir: target, bundledDir: bundled });
+    expect(r).toMatchObject({ updated: 2, added: 0, removed: 0 });
+    const installed = path.join(target, 'write-finding');
+    expect(fs.readFileSync(path.join(installed, 'SKILL.md'), 'utf-8')).toBe('# write v2');
+    expect(fs.existsSync(path.join(installed, 'references', 'finding-standard.md'))).toBe(true);
+  });
+
   it('replaces a directory skill wholesale on update', () => {
     copySkillsToClaudeFormat({ targetDir: target, bundledDir: bundled });
     write(path.join(target, 'ai-audit', 'references', 'stale.md'));

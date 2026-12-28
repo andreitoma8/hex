@@ -4,7 +4,7 @@ description: 'Generate the LaTeX report sections for the final audit report (Ove
 
 # Skill: Generate Report
 
-This skill produces the LaTeX section files an auditor assembles into the Nethermind Overleaf report template at the end of an engagement. It runs from the GitHub-synced issues (the report's source of truth), after findings have been pushed via /sync-issues, and reuses the analysis Hex already produced during /init-audit (`overview.md`, `stats.json`, the verified protocol model in `model/protocol.json`, and the diagrams the auditor marked for the report).
+This skill produces the LaTeX section files an auditor assembles into the Nethermind Overleaf report template at the end of an engagement. It runs from the Verified cards on the board, and reuses the analysis Hex already produced during /init-audit (`overview.md`, `stats.json`, the verified protocol model in `model/protocol.json`, and the diagrams the auditor marked for the report).
 
 ## What it writes
 
@@ -14,7 +14,7 @@ Seven report sections in `<output_dir>/report/`, each emitted in **two forms** (
 2. **Audited Files** (§2) — a LaTeX table of in-scope files (LoC, comments, ratio, blank, total).
 3. **Summary of Issues** (§3) — hyperlinked finding rows.
 4. **System Overview** (§4) — descriptive protocol architecture: components, actors & roles, per-module or per-flow subsections. Built from `overview.md` + the verified protocol model, with the diagrams marked "Use in report" as figures.
-5. **Issues** (§6) — one `\subsection{[Sev] title}\label{issue:N}` per synced finding, with description, code blocks, recommendation, status, client update.
+5. **Issues** (§6) — one `\subsection{[Sev] title}\label{issue:N}` per verified finding, with description, code blocks, recommendation, status, client update.
 6. **Documentation Evaluation** (§7) — a `tcolorbox` remarks paragraph about the client's documentation.
 7. **Test Suite Evaluation** (§8) — the test-run result (passed/failed/skipped), coverage summary, and automated-tooling note, generated from a live test run plus `stats.json.test_coverage`.
 
@@ -56,9 +56,9 @@ Each section has a defined **input signature** — the exact set of data it deri
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `executive_summary`   | severity + resolution histograms, `stats.totals.nsloc`, all `settings.report.*` fields, and the `overview.md` bytes (the synopsis derives from it); differential: also `diff.json` `base_commit` / `head_commit` / `summary` |
 | `audited_files`       | the per-file LoC results for every `project.scope` file (differential: every changed file, with its +/- counts), `repository_url`, `initial_commit`                                                                          |
-| `summary_of_findings` | the ordered synced-findings list: `(id, title, severity, resolution)` each                                                                                                                                                   |
+| `summary_of_findings` | the ordered verified-findings list: `(id, title, severity, resolution)` each                                                                                                                                                 |
 | `system_overview`     | `overview.md`, `model/protocol.json` and `model/diagrams/index.json` bytes, and the bytes of every `report/figures/*.png` marked `in_report`                                                                                 |
-| `findings`            | the synced-findings full content: `(title, severity, description, code blocks, recommendation, resolution, update_from_client, root_cause.locations)` each                                                                   |
+| `findings`            | the verified-findings full content: `(title, severity, description, code blocks, recommendation, resolution, update_from_client, root_cause.locations)` each                                                                 |
 | `documentation_eval`  | `settings.report.{doc_assessment,kickoff_call,client_availability}`, `project.docs_url`, and the NatSpec-presence signal (`stats.totals.comment_lines`)                                                                      |
 | `test_suite`          | the test-run summary (pass/fail/skip counts) and `stats.test_coverage`, `settings.report.test_assessment`                                                                                                                    |
 
@@ -94,22 +94,19 @@ For each missing field, use **AskUserQuestion** to prompt the auditor. After col
 
 If `repository_url` is not set, also offer to derive it from the project's git remote (`git -C <project_dir> remote get-url origin`).
 
-## Phase 1 — Require synced issues (GitHub is the source of truth)
+## Phase 1 — Require verified findings
 
-The report is generated **only** from issues that are synced to GitHub (`tracking.status === "synced"`). GitHub is the single source of truth for finding content; the local Potential/Verified columns are a staging area.
+The report is generated **only** from findings in the board's **Verified** column (`tracking.status === "verified"`; audits started with an older Hex may still say `synced`, which means the same). Potential, Rejected and Duplicate cards never reach it.
 
-Before doing anything else:
-
-- If `settings.github.repo` is not set, **abort**: "The report is generated from GitHub-synced issues. Configure `settings.github.repo` (or pass `--github-repo` to `hex init`) and run `/sync-issues` first."
-- If there are zero `synced` findings, **abort**: "No synced issues found. Verify findings, then run `/sync-issues` to push them to GitHub before generating the report."
+If there are none, **abort**: "No verified findings found. Validate the Potential cards with `/validate-finding` (or `/validate-all-findings`) before generating the report."
 
 ## Phase 2 — Compute the histograms and counts
 
 Read `<output_dir>/findings.json` and `<output_dir>/tracking.json`.
 
-**Report findings** are findings whose tracking entry has `status: "synced"`. These are the ones that go in the report. Sort by severity (Critical → High → Medium → Low → Info), then by id within each severity.
+**Report findings** are findings whose tracking entry is Verified (Phase 1). These are the ones that go in the report. Sort by severity (Critical → High → Medium → Low → Info), then by id within each severity.
 
-Severity histogram (count of synced findings per severity):
+Severity histogram (count of verified findings per severity):
 
 ```
 { "Critical": N, "High": N, "Medium": N, "Low": N, "Undetermined": 0, "Info": N, "Best Practices": 0 }
@@ -117,7 +114,7 @@ Severity histogram (count of synced findings per severity):
 
 (`Undetermined` and `Best Practices` are not currently in Hex's severity model — render them as 0 to match the Nethermind template.)
 
-Resolution histogram (count of synced findings per `resolution` field):
+Resolution histogram (count of verified findings per `resolution` field):
 
 ```
 { "Fixed": N, "Acknowledged": N, "Mitigated": N, "Not Fixed": 0, "Unresolved": N }
@@ -220,7 +217,7 @@ Substitutions:
 - `<PROJECT_NAME>` ← `config.json.project.name`.
 - `<SCOPE_DESCRIPTION>` ← if a single in-scope file, `\texttt{<filename without extension>}` followed by a single-clause description from the overview; if many, `the contracts listed in Section~2`.
 - `<TOTAL_NSLOC>` ← `stats.json.totals.nsloc`.
-- `<ISSUE_COUNT_PHRASE>` ← something like "five points of attention, where one is classified as `\texttt{Low}`, and four are classified as `\texttt{Informational}` severity." Build dynamically from the severity histogram. If 0 synced findings: "no points of attention requiring remediation." If 1: "one point of attention, classified as `\texttt{<severity>}` severity." Pluralize properly.
+- `<ISSUE_COUNT_PHRASE>` ← something like "five points of attention, where one is classified as `\texttt{Low}`, and four are classified as `\texttt{Informational}` severity." Build dynamically from the severity histogram. If 0 verified findings: "no points of attention requiring remediation." If 1: "one point of attention, classified as `\texttt{<severity>}` severity." Pluralize properly.
 - `<C><H><M><L><I>` ← severity histogram counts.
 - `<F><A><MI><U>` ← resolution histogram counts.
 - `<INITIAL_COMMIT_SHORT>` ← first 7 chars of the commit hash.
@@ -277,7 +274,7 @@ Render the table:
 
 Write to `summary_of_findings.txt` **and** `03-summary-of-findings.tex`.
 
-For each synced finding in severity-sorted order (Critical → Info), assign a sequential `issue:N` label starting at `issue:0`. This same label is used in the Issues section for the `\hyperref`. Rows link via this sequential label, never via the hex id. Titles are emitted verbatim, so a title must not contain a hex id (`H-NNN`) or a line number.
+For each verified finding in severity-sorted order (Critical → Info), assign a sequential `issue:N` label starting at `issue:0`. This same label is used in the Issues section for the `\hyperref`. Rows link via this sequential label, never via the hex id. Titles are emitted verbatim, so a title must not contain a hex id (`H-NNN`) or a line number.
 
 ```latex
 %\pagebreak \vspace*{0cm}
@@ -369,7 +366,7 @@ Apply the markdown → LaTeX conversion rules (below) to any prose carried over 
 
 Write to `findings.txt` **and** `06-issues.tex`.
 
-For each synced finding in the same order (severity-sorted), render one subsection. Use the index `i` (0-based) matching the Summary of Issues.
+For each verified finding in the same order (severity-sorted), render one subsection. Use the index `i` (0-based) matching the Summary of Issues.
 
 ```latex
 \pagebreak \vspace*{0cm}
@@ -416,15 +413,15 @@ If the finding has multiple `root_cause.locations[]`, list them in the **File(s)
 
 **A finding shows the relevant code as a fenced code block, not a line reference.** Authors embed a minimal ` ```solidity ` block in the description illustrating the issue; the report renders those (and any `root_cause.locations[].snippet` that a materialized finding happens to carry) as `minted` blocks.
 
-Finding descriptions are authored already backticked and structured (identifiers in backticks, functions as `` `name(...)` `` which the markdown→LaTeX rule turns into `\texttt{name(...)}`, and short expected/flaw/impact paragraphs). Preserve that: render the paragraph breaks as-is (blank lines between paragraphs), do not collapse a multi-paragraph description into one block.
+Finding descriptions are authored already backticked and structured (identifiers in backticks, functions as `` `name(...)` `` which the markdown→LaTeX rule turns into `\texttt{name(...)}`, and short paragraphs). Preserve that: render the paragraph breaks as-is (blank lines between paragraphs), do not collapse a multi-paragraph description into one block.
 
-**Content the report must NOT contain** (enforced upstream at authoring time — the report renders synced GitHub content verbatim and does not rewrite it, so it must arrive clean):
+**Content the report must NOT contain** (enforced upstream at authoring time — the report renders the card text verbatim and does not rewrite it, so it must arrive clean):
 
 - No specific source line numbers ("line 56", "on lines 43, 55") in `description` / `recommendation` — code is shown via `snippet` instead.
 - No cross-references to other findings by hex id (`H-NNN`) or number/title — each finding stands alone; report readers have no hex ids.
-- No references to the proof-of-concept test or its file path.
+- Nothing about how the issue was found or checked: PoCs, tests written for the audit, simulations and their figures, tools, skills or agents, memos, `.hex/` paths.
 
-If a synced finding still carries any of these (a legacy finding authored before this rule), leave the prose as-is here and flag it in the Phase 11 summary so the auditor re-runs `/validate-finding` (which normalizes it) and `/sync-issues`. Do not silently rewrite GitHub-canonical text.
+If a verified finding still carries any of these (a legacy finding authored before this rule), leave the prose as-is here and flag it in the Phase 11 summary so the auditor can clean it up with `/validate-finding <id>` and re-run this skill. Do not silently rewrite the text here.
 
 ### Markdown → LaTeX conversion rules
 
@@ -590,7 +587,7 @@ Report sections in <output_dir>/report/ (each as .txt + numbered .tex):
   §7 Documentation Eval      documentation_eval.txt    [<status>]
   §8 Test Suite Evaluation   test_suite.txt            [<status>]
 
-Synced findings included: <count>
+Verified findings included: <count>
   Critical=<C> High=<H> Medium=<M> Low=<L> Info=<I>
 
 Status distribution:
@@ -608,4 +605,4 @@ Nethermind Overleaf main.tex. Sections 5 (risk methodology) and 9 (conclusion) a
 - Does not generate §5 (risk rating methodology) or §9 (conclusion) — those are static in the Overleaf template.
 - Does not modify any file outside `<output_dir>/report/` and (with permission) `config.json` under `settings.report.*`.
 - Does not push to Overleaf, GitHub, or any remote — output is local plain-text.
-- Does not include `rejected`, `duplicate`, `pending_validation`, `unverified`, or `verified`-but-not-yet-synced findings. Only `synced` (on GitHub) makes the cut.
+- Does not include `rejected`, `duplicate`, `pending_validation` or `unverified` findings. Only Verified ones make the cut.

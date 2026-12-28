@@ -14,6 +14,7 @@ import {
   COLUMN_TO_STATUS,
   createIssue,
   ISSUE_SOURCES,
+  loadTracking,
   moveIssue,
   patchIssue,
   recordValidation,
@@ -21,6 +22,7 @@ import {
   type IssueSource,
   type Severity,
 } from '../core/issues.js';
+import { lintFindingText } from '../core/finding-lint.js';
 import { dedupCandidates, markDuplicate } from '../core/dedup.js';
 import { markFunctions, REVIEW_STATES, reviewSummary, type ReviewState } from '../core/review.js';
 import { addLeadIdempotent, readContractNote, resolveNoteTarget } from '../core/notes.js';
@@ -248,11 +250,10 @@ export function createHexServer(cwd: string = process.cwd()): McpServer {
       inputSchema: { status: z.string().optional(), source: z.string().optional() },
     },
     guard(({ status, source }: { status?: string; source?: string }) => {
-      const tracking =
-        readJson<{ findings: Array<Record<string, unknown>> }>(path.join(outDir(), 'tracking.json'))
-          ?.findings ?? [];
-      return tracking
-        .filter((t) => (!status || t.status === status) && (!source || t.source === source))
+      return loadTracking(outDir())
+        .findings.filter(
+          (t) => (!status || t.status === status) && (!source || t.source === source),
+        )
         .map((t) => ({
           id: t.id,
           title: t.title,
@@ -277,10 +278,7 @@ export function createHexServer(cwd: string = process.cwd()): McpServer {
         readJson<{ findings: Array<{ id: string }> }>(
           path.join(dir, 'findings.json'),
         )?.findings.find((x) => x.id === id) ?? null;
-      const t =
-        readJson<{ findings: Array<{ id: string }> }>(
-          path.join(dir, 'tracking.json'),
-        )?.findings.find((x) => x.id === id) ?? null;
+      const t = loadTracking(dir).findings.find((x) => x.id === id) ?? null;
       if (!f && !t) throw new Error(`No card ${id}`);
       return { id, finding: f, tracking: t } as unknown as Json;
     }),
@@ -321,8 +319,7 @@ export function createHexServer(cwd: string = process.cwd()): McpServer {
     'hex_issue_move',
     {
       title: 'Move card',
-      description:
-        'Move a card between columns (potential | verified | rejected | duplicate). Synced cards are read-only.',
+      description: 'Move a card between columns (potential | verified | rejected | duplicate).',
       inputSchema: {
         id: z.string(),
         to: z.enum(Object.keys(COLUMN_TO_STATUS) as [string, ...string[]]),
@@ -339,7 +336,7 @@ export function createHexServer(cwd: string = process.cwd()): McpServer {
     {
       title: 'Edit card',
       description:
-        'Edit card fields (title, severity, description, recommendation, resolution, update_from_client, notes, files).',
+        'Edit card fields (title, severity, description, recommendation, resolution, update_from_client, notes, files). `text_warnings` in the result lists wording that does not belong in the published report.',
       inputSchema: {
         id: z.string(),
         title: z.string().optional(),
@@ -354,7 +351,11 @@ export function createHexServer(cwd: string = process.cwd()): McpServer {
     },
     guard(({ id, ...fields }: { id: string } & Record<string, unknown>) => {
       const updates = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
-      return patchIssue(outDir(), id, updates) as unknown as Json;
+      const finding = patchIssue(outDir(), id, updates);
+      const warnings = lintFindingText(updates);
+      return (warnings.length > 0
+        ? { ...finding, text_warnings: warnings }
+        : finding) as unknown as Json;
     }),
   );
   server.registerTool(

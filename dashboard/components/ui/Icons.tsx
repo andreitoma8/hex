@@ -102,11 +102,6 @@ export const IconArrowRight = (p: P) => (
     <path d="M4.5 12h15M13.5 6l6 6-6 6" />
   </Base>
 );
-export const IconExternal = (p: P) => (
-  <Base {...p}>
-    <path d="M13.5 4.5h6v6M19.5 4.5 11.25 12.75M17.25 13.5v5.25a.75.75 0 0 1-.75.75H5.25a.75.75 0 0 1-.75-.75V7.5a.75.75 0 0 1 .75-.75h5.25" />
-  </Base>
-);
 export const IconMenu = (p: P) => (
   <Base {...p}>
     <path d="M3.75 7.5h16.5M3.75 12h16.5M3.75 16.5h16.5" />

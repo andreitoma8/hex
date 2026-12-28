@@ -49,7 +49,15 @@ npx --no-install hex issue validation <id> --verdict refuted --by agent --refute
 
 (Append the second refuter's reasoning to the memo first.) If the two disagree, record `--verdict uncertain` with both arguments in the memo.
 
-## Step 4 — Summary
+## Step 4 — Make the Verified cards report-ready
+
+Do this yourself, not through the validators, for the cards this run moved to **Verified**. Refuted and uncertain cards keep their text.
+
+1. Rewrite each card's title, description and recommendation to `.claude/skills/write-finding/references/finding-standard.md`, from the source code and the memo's conclusion. The PoC, its figures and the validation stay in the memo.
+2. Land them with `npx --no-install hex issue patch <id> --title … --description-file … --recommendation-file …` and fix what it warns about.
+3. Run the reader review in `.claude/skills/write-finding/references/reader-review.md` once, as one batch over all of these cards.
+
+## Step 5 — Summary
 
 ```
 Pre-validation — N cards

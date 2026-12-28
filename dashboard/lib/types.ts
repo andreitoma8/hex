@@ -63,8 +63,7 @@ export interface ReviewTotals {
 }
 
 /** A card as the board and the inspectors see it. */
-export type BoardColumn = 'potential' | 'verified' | 'synced' | 'invalid' | 'duplicate';
-export type SyncState = 'none' | 'unsynced' | 'synced_open' | 'synced_closed' | 'conflict';
+export type BoardColumn = 'potential' | 'verified' | 'invalid' | 'duplicate';
 export type IssueSource =
   | 'manual'
   | 'auditagent'
@@ -109,10 +108,6 @@ export interface BoardIssue {
   resolution?: string;
   update_from_client?: string;
   code_locations: Array<{ file: string; snippet?: string }>;
-  github_issue_url?: string;
-  github_issue_number?: number;
-  github_state?: string;
-  sync_state: SyncState;
   duplicate_of: string | null;
   match_signals?: {
     contract: boolean;

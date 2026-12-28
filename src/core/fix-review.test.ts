@@ -1,50 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  classifyCard,
-  commitsForCard,
-  findUnmappedChange,
-  rewriteIssueBody,
-} from './fix-review.js';
-
-const BODY = `**File(s)**: [\`Vault.sol\`](https://x/Vault.sol)
-
-**Description**: The fee is unbounded.
-
-\`\`\`solidity
-feeBps = _feeBps;
-\`\`\`
-
-**Recommendation(s)**: Consider a cap.
-
-**Status**: Unresolved
-
-**Update from the client**: `;
-
-describe('rewriteIssueBody', () => {
-  it('changes only Status and Update, byte-exact elsewhere', () => {
-    const out = rewriteIssueBody(BODY, {
-      status: 'Fixed',
-      update: 'Fixed in a1b2c3d by capping feeBps at 10_000.',
-    });
-    expect(out).toContain('**Status**: Fixed\n');
-    expect(
-      out.endsWith('**Update from the client**: Fixed in a1b2c3d by capping feeBps at 10_000.\n'),
-    ).toBe(true);
-    const strip = (s: string) =>
-      s.replace(/\*\*Status\*\*:.*\n/, '').replace(/\*\*Update from the client\*\*:[\s\S]*$/, '');
-    expect(strip(out)).toBe(strip(BODY));
-  });
-
-  it('appends missing fields in template order', () => {
-    const out = rewriteIssueBody('**Description**: x', {
-      status: 'Acknowledged',
-      update: 'Accepted risk.',
-    });
-    expect(out).toBe(
-      '**Description**: x\n\n**Status**: Acknowledged\n\n**Update from the client**: Accepted risk.\n',
-    );
-  });
-});
+import { classifyCard, commitsForCard, findUnmappedChange } from './fix-review.js';
 
 describe('classifyCard', () => {
   const base = {
@@ -80,13 +35,13 @@ describe('classifyCard', () => {
 });
 
 describe('commitsForCard', () => {
-  it('matches card ids and GitHub issue numbers, not substrings', () => {
+  it('matches card ids, not substrings', () => {
     const log = [
       { sha: 'a', subject: 'cap fee (fixes H-001)' },
-      { sha: 'b', subject: 'refactor', body: 'Closes #12' },
-      { sha: 'c', subject: 'touch H-0012 and #120' },
+      { sha: 'b', subject: 'refactor', body: 'Also for H-001.' },
+      { sha: 'c', subject: 'touch H-0012' },
     ];
-    expect(commitsForCard(log, { id: 'H-001', github_issue: 12 })).toEqual(['a', 'b']);
+    expect(commitsForCard(log, { id: 'H-001' })).toEqual(['a', 'b']);
   });
 });
 

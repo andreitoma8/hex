@@ -12,13 +12,12 @@ import {
   classifyCard,
   commitsForCard,
   findUnmappedChange,
-  rewriteIssueBody,
   type PocResult,
 } from '../core/fix-review.js';
 import { loadFacts } from '../facts/query.js';
 import { computeProjectDiff } from './diff.js';
 import type { FixReview, FixReviewCard } from '../types/index.js';
-import type { Severity } from '../core/issues.js';
+import { loadTracking, patchIssue, type Severity } from '../core/issues.js';
 
 interface FindingRec {
   id: string;
@@ -27,11 +26,6 @@ interface FindingRec {
   description?: string;
   root_cause?: { locations?: Array<{ file: string; snippet?: string }> };
   poc?: { status?: string; file?: string | null };
-  github?: { issue_number?: number };
-}
-interface TrackingRec {
-  id: string;
-  status: string;
 }
 
 function readJson<T>(file: string): T | null {
@@ -94,11 +88,8 @@ export function computeFixReview(
   const facts = loadFacts(outputDir);
   const findings =
     readJson<{ findings: FindingRec[] }>(path.join(outputDir, 'findings.json'))?.findings ?? [];
-  const tracking =
-    readJson<{ findings: TrackingRec[] }>(path.join(outputDir, 'tracking.json'))?.findings ?? [];
-  const reportable = new Set(
-    tracking.filter((t) => t.status === 'verified' || t.status === 'synced').map((t) => t.id),
-  );
+  const tracking = loadTracking(outputDir).findings;
+  const reportable = new Set(tracking.filter((t) => t.status === 'verified').map((t) => t.id));
   const cards = findings.filter((f) => reportable.has(f.id));
 
   const codeChanges = diff.changes.filter(
@@ -140,7 +131,7 @@ export function computeFixReview(
     const fns = facts ? functionsForFinding(facts, c, projectDir) : [];
     const changed = fns.filter((f) => changedIds.has(f));
     for (const f of changed) mapped.add(f);
-    const commits = commitsForCard(log, { id: c.id, github_issue: c.github?.issue_number });
+    const commits = commitsForCard(log, { id: c.id });
     const before =
       c.poc?.status === 'passing'
         ? 'passing'
@@ -168,7 +159,6 @@ export function computeFixReview(
       id: c.id,
       title: c.title,
       severity: c.severity,
-      ...(c.github?.issue_number ? { github_issue: c.github.issue_number } : {}),
       status,
       evidence,
       poc: {
@@ -294,72 +284,42 @@ const runCmd = new Command('run')
   );
 
 /**
- * Apply the proposals (Status + Update from the client) to the GitHub issues.
- * Outward-facing: the /fix-review skill shows the batch and gets one explicit
- * confirmation before calling this. Only the two fields change.
+ * Write the proposals (Status + Update from the client) to the cards, which is
+ * what the report reads. The /fix-review skill shows the batch and gets one
+ * explicit confirmation before calling this. Only the two fields change.
  */
 const applyCmd = new Command('apply')
-  .description(
-    'Write proposed Status / Update-from-the-client to the GitHub issues (after confirmation)',
-  )
+  .description('Write proposed Status / Update-from-the-client to the cards (after confirmation)')
   .argument('<sha>', 'Fix commit (as in .hex/fix-review/<sha>.json)')
   .option('--only <ids...>', 'Only these cards')
-  .option('--dry-run', 'Print the new bodies instead of editing')
+  .option('--dry-run', 'Print the changes instead of writing them')
   .option('--project <dir>', 'Project directory')
   .action((sha: string, opts: { only?: string[]; dryRun?: boolean; project?: string }) => {
     try {
       const { config, outputDir } = loadProjectContext(opts.project ?? process.cwd());
-      const repo = config.settings.github?.repo;
-      if (!repo)
-        throw new Error('settings.github.repo is not set; fix review edits GitHub issues.');
       const file = savedFixReview(config, outputDir, sha);
       const fr = FixReviewSchema.parse(JSON.parse(fs.readFileSync(file, 'utf-8')));
-      let edited = 0;
+      let updated = 0;
       for (const card of fr.cards) {
         if (opts.only && !opts.only.includes(card.id)) continue;
-        if (!card.github_issue || (!card.proposed.resolution && !card.proposed.update_from_client))
-          continue;
-        const body = execFileSync(
-          'gh',
-          [
-            'issue',
-            'view',
-            String(card.github_issue),
-            '--repo',
-            repo,
-            '--json',
-            'body',
-            '--jq',
-            '.body',
-          ],
-          {
-            encoding: 'utf-8',
-          },
-        ).replace(/\n$/, '');
-        const next = rewriteIssueBody(body, {
-          status: card.proposed.resolution,
-          update: card.proposed.update_from_client,
-        });
-        if (next === body) continue;
+        const { resolution, update_from_client } = card.proposed;
+        if (!resolution && !update_from_client) continue;
         if (opts.dryRun) {
-          console.log(`── #${card.github_issue} (${card.id})\n${next}\n`);
+          console.log(
+            `── ${card.id}\n${resolution ? `Status: ${resolution}\n` : ''}${update_from_client ? `Update from the client: ${update_from_client}\n` : ''}`,
+          );
           continue;
         }
-        const tmp = path.join(outputDir, '.cache', `issue-${card.github_issue}.md`);
-        fs.mkdirSync(path.dirname(tmp), { recursive: true });
-        fs.writeFileSync(tmp, next, 'utf-8');
-        execFileSync(
-          'gh',
-          ['issue', 'edit', String(card.github_issue), '--repo', repo, '--body-file', tmp],
-          { stdio: 'inherit' },
-        );
-        fs.rmSync(tmp, { force: true });
+        patchIssue(outputDir, card.id, {
+          ...(resolution ? { resolution } : {}),
+          ...(update_from_client ? { update_from_client } : {}),
+        });
         card.applied_at = new Date().toISOString();
-        edited++;
+        updated++;
       }
       if (!opts.dryRun) {
         fs.writeFileSync(file, JSON.stringify(fr, null, 2) + '\n', 'utf-8');
-        logger.success(`Edited ${edited} GitHub issue(s). Run /sync-issues to pull them back.`);
+        logger.success(`Updated ${updated} card(s).`);
       }
     } catch (err) {
       reportError(err);

@@ -60,14 +60,6 @@ export const ConfigSchema = z.object({
         auditagent_scan_id: z.string().optional(),
       })
       .optional(),
-    github: z
-      .object({
-        repo: z.string(),
-        default_labels: z.array(z.string()).default(['hex', 'audit']),
-        severity_label_prefix: z.string().default('severity:'),
-        publish_status: z.array(z.enum(['verified', 'pending_validation'])).default(['verified']),
-      })
-      .optional(),
     report: z
       .object({
         repository_url: z.string().optional(),
@@ -162,23 +154,6 @@ export const FindingLocationSchema = z.object({
   snippet: z.string().optional(),
 });
 
-export const GithubCommentSchema = z.object({
-  id: z.number().int().optional(),
-  author: z.string(),
-  body: z.string(),
-  created_at: z.string(),
-  url: z.string().optional(),
-});
-
-export const GithubLinkSchema = z.object({
-  issue_number: z.number().int(),
-  issue_url: z.string(),
-  state: z.enum(['open', 'closed']).default('open'),
-  last_synced_at: z.string(),
-  sync_status: z.enum(['in_sync', 'local_ahead', 'remote_ahead', 'conflict']).default('in_sync'),
-  comments: z.array(GithubCommentSchema).default([]),
-});
-
 export const ResolutionSchema = z.enum([
   'Fixed',
   'Mitigated',
@@ -206,11 +181,10 @@ export const FindingSchema = z.object({
     external_links: z.array(z.string()),
   }),
   created_at: z.string(),
-  github: GithubLinkSchema.optional(),
   update_from_client: z.string().optional(),
   resolution: ResolutionSchema.optional(),
   // Maps a uniform H-NNN id back to its origin record (conformance item id,
-  // auditagent finding id, or GitHub issue number) for materialization/dedup.
+  // auditagent finding id, ...) for materialization/dedup.
   source_ref: z.string().nullable().optional(),
   validation: z.record(z.string(), z.unknown()).optional(),
 });
@@ -225,7 +199,7 @@ export const TrackingSourceSchema = z.enum([
   'manual',
   'auditagent',
   'conformance',
-  'github',
+  'github', // no longer created; cards synced by Hex up to 0.9.0 carry it
   'ai-audit',
   'prior-audit',
   'invariant',
@@ -242,7 +216,7 @@ export const TrackingEntrySchema = z.object({
     'rejected',
     'duplicate',
     'unverified',
-    'synced',
+    'synced', // no longer written; read as `verified` (Hex up to 0.9.0)
   ]),
   poc_status: z.enum(['passing', 'failing', 'not_started']),
   poc_file: z.string().nullable(),
@@ -898,7 +872,6 @@ export const FixReviewCardSchema = z.object({
   id: z.string(),
   title: z.string(),
   severity: SeveritySchema,
-  github_issue: z.number().int().optional(),
   status: z.enum(['fixed', 'partially_fixed', 'not_fixed', 'unaddressed', 'unknown']),
   /** One or two sentences: why this status (PoC result, code path removed, ...). */
   evidence: z.string().default(''),
@@ -921,7 +894,7 @@ export const FixReviewCardSchema = z.object({
       update_from_client: z.string().optional(),
     })
     .default({}),
-  /** Set once the proposal was applied to GitHub (`gh issue edit`). */
+  /** Set once the proposal was written to the card. */
   applied_at: z.string().optional(),
 });
 
@@ -1114,17 +1087,4 @@ export const AiToolStatusSchema = z.object({
 
 export const AiStatusSchema = z.object({
   tools: z.record(z.string(), AiToolStatusSchema),
-});
-
-// ─── GitHub Sync Status ────────────────────────────────────────────
-
-export const GithubSyncStatusSchema = z.object({
-  repo: z.string(),
-  last_synced_at: z.string(),
-  pushed: z.number().int().default(0),
-  updated: z.number().int().default(0),
-  pulled: z.number().int().default(0),
-  teammate_findings: z.number().int().default(0),
-  duplicates_detected: z.number().int().default(0),
-  errors: z.array(z.string()).default([]),
 });

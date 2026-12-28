@@ -43,6 +43,6 @@ Write `.hex/spec-conformance.json`:
 
 Carry the standards checker's `DEVIATES`/`PARTIAL` results in as items (`source: "erc_eip"` or `"interface"`), re-verified against the code.
 
-The `finding` text becomes a board card's description and can reach the client's report. Write it to the report standard: flat prose, backticked identifiers, **no line numbers**, no cross-references to other items, no PoC mentions. When code helps, embed a minimal fenced `solidity` block and refer to it by name.
+The `finding` text becomes a board card's description and can reach the client's report. Write it to `.claude/skills/write-finding/references/finding-standard.md` (read it first): what the spec promises and what the code does instead, in as few words as that takes. Do not mention this check, item ids or line numbers.
 
 Also write `.hex/spec-conformance.md`: the same items grouped by status, DEVIATES first.

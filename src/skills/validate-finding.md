@@ -1,5 +1,5 @@
 ---
-description: 'Validate any potential finding on the board (manual / ai-audit / auditagent / conformance / github / prior-audit): check both correctness and security relevance, then route to Verified, Rejected, or leave Uncertain'
+description: 'Validate any potential finding on the board (manual / ai-audit / auditagent / conformance / prior-audit): check both correctness and security relevance, then route to Verified, Rejected, or leave Uncertain'
 ---
 
 # Skill: Validate Finding
@@ -13,7 +13,6 @@ Takes a single potential issue from the dashboard's Issues board and runs an ind
 - **AI audit** (`/ai-audit`) — `source: "ai-audit"`, `status: "unverified"`.
 - **Prior audit** (regressions found by `/init-audit` in a differential audit) — `source: "prior-audit"`, `status: "pending_validation"`.
 - **Conformance** (materialized by `/init-audit`) — `source: "conformance"`, `status: "pending_validation"`.
-- **GitHub** (teammate findings via `/sync-issues`) — `source: "github"`, `status: "pending_validation"`.
 
 The skill judges **two** things, not one: first **correctness** (is the claim true?), then for true claims **security relevance** (is it actually a vuln worth reporting, or true-but-by-design / a missing feature / self-inflicted?). It writes a validation memo (always), optionally generates a PoC, and moves the card. Outcomes: **Verified** (true + security-relevant), **Rejected** (either factually incorrect, _or_ true-but-not-a-security-issue), or **Uncertain**. Both Rejected kinds land in the board's **Rejected** column, distinguished by disposition.
 
@@ -44,7 +43,6 @@ Once the issue is resolved, read:
   - `ai-audit` → `<output_dir>/ai-results/ai-audit/findings.json` (the matching `findings[*]` entry; the scan's own write-up is in `<output_dir>/ai-audit/runs/<scan_stamp>/full-report.md`).
   - `prior-audit` → `<output_dir>/previous-audit/findings.json` (the prior finding) and `previous-audit/review.json` (why it was judged a regression).
   - `conformance` → `<output_dir>/spec-conformance.json` (the matching `items[*]` entry).
-  - `github` → `<output_dir>/external/github/findings.json` (the matching entry).
 - The affected source files themselves (read them; do not rely on summaries).
 - Exact relationships from the compiler facts: `npx --no-install hex facts query function|callers|callees|readers|writers|reach <ref>` (who can reach the vulnerable code, who else writes the state it depends on).
 - The protocol model (`.hex/model/protocol.json`): trust assumptions and privileges, which decide many reality-gate calls.
@@ -73,7 +71,7 @@ For conformance items, the "claim" is `spec_text` + the finding paragraph — i.
 
 ### 2.5 Reality gate — is it security-relevant?
 
-Correctness is not enough. AI scanners (and sometimes teammates) surface claims that are **factually true but not security issues** — by-design behavior, missing features, defense-in-depth nice-to-haves, or risks only the deployer can inflict on themselves. This is the precision pass. **Run it for every finding; treat it as mandatory for `source: auditagent | ai-audit | github`** (those skew recall-over-precision). `manual` / `conformance` items already passed an auditor's eye, so they can lean lighter.
+Correctness is not enough. AI scanners surface claims that are **factually true but not security issues** — by-design behavior, missing features, defense-in-depth nice-to-haves, or risks only the deployer can inflict on themselves. This is the precision pass. **Run it for every finding; treat it as mandatory for `source: auditagent | ai-audit`** (those skew recall-over-precision). `manual` / `conformance` items already passed an auditor's eye, so they can lean lighter.
 
 For a claim you found **true**, run these five checks — each one pushes toward _not-security-relevant_:
 
@@ -113,32 +111,30 @@ Combine the two axes — correctness (Step 2) and security relevance (Step 2.5):
 
 4. **Calibrate severity — don't inherit it.** The source's severity (especially AuditAgent's) is a _hypothesis_, not authoritative. Re-derive it from realistic impact × likelihood; many technically-true findings collapse to Info. A finding whose worst case is self-inflicted or chain-conditional must say so and re-rate accordingly.
 
-5. **Persist via the CLI — do not hand-edit `findings.json` or `tracking.json`.** The `hex issue` command is the single source of truth for board mutations; it materializes a `findings.json` entry from the source record (conformance / auditagent / ai-audit / github / prior-audit) when one does not exist yet, and routes fields correctly. Write the validation memo and the recommendation to temp files, then:
+5. **Bring the text to the finding standard.** Read `.claude/skills/write-finding/references/finding-standard.md` and check the card's title, description and recommendation against it, whatever the source. Text from a scanner, a spec check or a teammate is rewritten, never passed through. A card that already meets the standard keeps its text; change only what validation proved wrong.
+
+   The description is **not** the memo. The memo holds the trace, the protections you ruled out, the PoC and the severity argument; none of that goes in the description. Write the description and the recommendation to their own files and persist them through the CLI (do not hand-edit `findings.json` or `tracking.json`; the command creates the `findings.json` entry from the source record when there is none):
 
    ```bash
-   # Land the editable fields (materializes a finding for conformance/auditagent/github ids):
    npx --no-install hex issue patch <id> \
-     --severity <Severity> \
-     --description-file <output_dir>/validations/<id>_memo.md \
-     --recommendation-file /tmp/<id>_reco.md
-   # Promote to Verified:
+     --title "<title>" --severity <Severity> \
+     --description-file <description file> \
+     --recommendation-file <recommendation file>
+   ```
+
+   Fix what `patch` warns about. If the affected files are missing or wrong, set them with `--file` (repeatable). Do not copy line numbers from a conformance item's `code_location`; that field is for navigation only.
+
+   **Then, if you changed the text, run the reader review** in `.claude/skills/write-finding/references/reader-review.md` and land its revisions. When the auditor is validating many cards, still review each one before it moves.
+
+   **Promote it:**
+
+   ```bash
    npx --no-install hex issue move <id> --to verified
    ```
 
-   For a memo-only verdict, the same two commands apply (the PoC fields just stay unset). For `--description-file`, you may pass either the memo or a dedicated description file; prefer a clean description file if the memo is long.
+   **Older findings:** re-running this skill on a card written before this standard is how its text gets cleaned up.
 
-   Any description you write must be **structured, readable prose** (no markdown headings), not a single dense block. Split it into short paragraphs that separate how the code is supposed to work (expected behavior / the spec), what is wrong (the flaw), and the impact, and include a fenced ` ```solidity ` block of the offending code. Do not introduce paragraphs with bold section labels (`**Summary**:`/`**Impact**:`/`**Details**:`/`**Affected code**:`) — the separation is paragraph breaks, not headers. **Backtick every Solidity identifier**, writing functions as `` `functionName(...)` `` with literal `(...)` and contracts/variables/constants in plain backticks; never leave a bare identifier in the prose. Keep each paragraph tight (no padding), and add a 1–2 sentence hedged recommendation. This matches the finding template used by the dashboard copy and the GitHub issue body. If the affected files are missing or wrong, set them with `--file` (repeatable) rather than narrating them in the description: `npx --no-install hex issue patch <id> --file src/Foo.sol [--file src/Bar.sol]`.
-
-   **A conformance-sourced (or auditagent/github) finding must be rewritten to the exact same standard as a manual `/write-finding` finding** — do not pass the raw source text through. AuditAgent findings in particular arrive as one long unformatted paragraph; reshape them into the structured, backticked, snippet-bearing form above. Specifically, the prose you land must obey the report-facing content rules:
-   - **Structure + identifiers:** short expected/flaw/impact paragraphs, a ``solidity snippet, every identifier backticked and functions as ` `name(...)` `` (as above).
-   - **Recommendation tone:** hedged (`Consider...`, `One option is...`), never prescriptive (`Replace X with Y`, `You must...`). Follow the project writing style (no em dashes, no banned words / AI giveaways).
-   - **No line numbers — show the code.** Never cite specific source lines ("line 56"); line numbers drift. Use the ```solidity block instead, and refer to code by function/variable name. Do not transcribe line numbers from the conformance item's `code_location` into the prose (that field stays internal, for navigation only).
-   - **Stand alone — no cross-references** to other findings by Hex id (`H-NNN`) or number/title.
-   - **No PoC references** in the description or recommendation.
-
-   **Normalizing legacy findings:** if you are re-run on a finding whose stored description still contains line numbers, `H-NNN` cross-references, or PoC mentions (authored before these rules), rewrite it now: replace line references with a fenced ` ```solidity ` block, drop the id/PoC references, and re-land the cleaned prose via `--description-file`. This (followed by `/sync-issues`) is how an already-synced finding gets cleaned; the report never rewrites GitHub-canonical prose itself.
-
-   Hex does not write `@audit-issue` comments into the client's source files — the board and finding record are the only place the issue lives.
+   Hex does not write `@audit-issue` comments into the client's source files. The board and the finding record are the only place the issue lives.
 
 6. Use **AskUserQuestion** to ask:
 
@@ -185,7 +181,7 @@ Write `<output_dir>/validations/<id>_memo.md` (always — for valid, invalid, an
 ```markdown
 # Finding Validation: <ID> — <Title>
 
-**Source:** <manual | ai-audit | auditagent | conformance | github | prior-audit>
+**Source:** <manual | ai-audit | auditagent | conformance | prior-audit>
 **Original record:** <pointer to the specific record being validated — e.g., findings.json#F003, ai-results/auditagent/findings.json#AA-014>
 **Correctness:** True / False / Uncertain
 **Security relevance:** security-relevant / not-security-relevant / n/a
@@ -228,5 +224,4 @@ Write `<output_dir>/validations/<id>_memo.md` (always — for valid, invalid, an
 The board reflects the new state automatically (the dashboard watches `tracking.json` and `findings.json`). The auditor can:
 
 - Move on to the next Potential card.
-- Run `/sync-issues` to push the newly Verified finding to GitHub if `settings.github.repo` is configured.
 - Run `/generate-report` once all verifications are done, to produce the LaTeX report sections.

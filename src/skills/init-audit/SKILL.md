@@ -36,7 +36,7 @@ It runs in one of two modes, chosen in Phase 0:
 Ask the auditor (one AskUserQuestion where possible):
 
 - **Audit type**: _Full_ or _Differential_. Ask this first; the rest branches on it.
-- **Project directory** (default: current directory), **scope** globs (e.g. `src/**/*.sol`), **commit** (default `HEAD`), **chain** (default ethereum), **documentation URL** if any, and optionally the **GitHub repo** (`owner/repo`) findings sync to.
+- **Project directory** (default: current directory), **scope** globs (e.g. `src/**/*.sol`), **commit** (default `HEAD`), **chain** (default ethereum), and **documentation URL** if any.
 - **(differential)** The **base commit** (required), the **head commit** (default `HEAD`, which must be checked out; `git fetch --unshallow` first on a shallow clone), and an optional **previous audit**: the earlier engagement's `.hex/` folder or its report (PDF or Markdown). When a previous `.hex/` is given, propose its `project.scope_globs` (or `project.scope`) as the scope and its `project.commit` as the base, and confirm both.
 
 ### 0.2 Dependency safety (BEFORE anything compiles)
@@ -56,7 +56,7 @@ Build scripts and install hooks are a supply-chain vector. Check, before any `fo
 ### 0.3 Initialize and build the deterministic layer
 
 ```bash
-npx --no-install hex init --project "<path>" --scope "<globs>" --commit <hash> --chain <chain> --docs "<url>" [--github-repo <owner/repo>] \
+npx --no-install hex init --project "<path>" --scope "<globs>" --commit <hash> --chain <chain> --docs "<url>" \
   [--mode diff --base <base-commit> [--previous-audit "<path>"]]
 npx --no-install hex analyze
 ```
@@ -143,8 +143,8 @@ Then spawn **one** guide writer (`references/agents/guide-writer.md`). It needs 
    ```bash
    npx --no-install hex issue new --source conformance --source-ref "<SC-NNN>" --title "<first sentence of finding, ~80 chars, plain text without backticks>" --severity "<severity_hint or Info>"
    ```
-   Then run `npx --no-install hex issue dedup <new id>` and apply its match rules. A conformance item often restates a finding the auditor already filed (a deviation from ERC-4626 is also a manual "first-depositor inflation" card); when it matches, `npx --no-install hex issue mark-duplicate <new id> --of <existing id> --root-cause <same|overlapping> --attack-vector <same|overlapping|different> [--same-contract] [--same-function] --reasoning "<one sentence>" --confidence <level>`, so the existing card (GitHub-synced cards first) stays canonical.
-2. **(differential) Regression cards.** For every `regressed` item in `previous-audit/review.json` (skip ids that already have a `prior-audit` tracking entry), create `npx --no-install hex issue new --source prior-audit --source-ref "<prior id>" --title "<title>" --severity <Severity>`, record the returned id as the item's `issue_id`, and rewrite the card's description for the head code with `npx --no-install hex issue patch <id> --description-file …`.
+   Then run `npx --no-install hex issue dedup <new id>` and apply its match rules. A conformance item often restates a finding the auditor already filed (a deviation from ERC-4626 is also a manual "first-depositor inflation" card); when it matches, `npx --no-install hex issue mark-duplicate <new id> --of <existing id> --root-cause <same|overlapping> --attack-vector <same|overlapping|different> [--same-contract] [--same-function] --reasoning "<one sentence>" --confidence <level>`, so the existing card stays canonical.
+2. **(differential) Regression cards.** For every `regressed` item in `previous-audit/review.json` (skip ids that already have a `prior-audit` tracking entry), create `npx --no-install hex issue new --source prior-audit --source-ref "<prior id>" --title "<title>" --severity <Severity>`, record the returned id as the item's `issue_id`, and rewrite the card's description for the head code, to `.claude/skills/write-finding/references/finding-standard.md`, with `npx --no-install hex issue patch <id> --description-file …`.
 3. **Summary.** Scope (files, contracts, nSLOC); facts source; model size and how many claims were contested (name the contested ones in one line each, since they are the most valuable output); proposed invariants (`npx --no-install hex invariant list`), with a reminder to accept the ones that hold (`npx --no-install hex invariant accept INV-…` or on the dashboard's Model page); conformance cards created; diagrams built; **(differential)** base → head, files changed, impacted entry points, storage-layout changes, and the prior-findings tally. Suggest next steps: `/ai-audit` (in a differential audit it scans only changed and impacted code), `/fuzz` once invariants are accepted, and the Review page's blind spots.
 4. **Dashboard.** Launch it in the background (`run_in_background: true`):
    ```bash

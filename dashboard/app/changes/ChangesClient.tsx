@@ -478,7 +478,7 @@ export function ChangesClient({
                       />
                     }
                     title={c.title}
-                    subtitle={`${c.id}${c.github_issue ? ` · #${c.github_issue}` : ''} · ${FIX[c.status]?.label ?? c.status}${c.applied_at ? ' · applied' : ''}`}
+                    subtitle={`${c.id} · ${FIX[c.status]?.label ?? c.status}${c.applied_at ? ' · applied' : ''}`}
                     trailing={<SeverityDot severity={c.severity} />}
                   />
                 ))}
@@ -730,7 +730,7 @@ function ChangeInspector({
     const c = fixReview.cards[sel.i];
     return (
       <Inspector
-        eyebrow={`${c.id}${c.github_issue ? ` · #${c.github_issue}` : ''}`}
+        eyebrow={c.id}
         title={c.title}
         subtitle={<SeverityDot severity={c.severity} />}
         onClose={onClose}
@@ -784,7 +784,7 @@ function ChangeInspector({
           </InspectorSection>
         )}
         {(c.proposed.resolution || c.proposed.update_from_client) && (
-          <InspectorSection label={c.applied_at ? 'Applied to GitHub' : 'Proposed'}>
+          <InspectorSection label={c.applied_at ? 'Applied to the card' : 'Proposed'}>
             {c.proposed.resolution && (
               <InspectorField label="Resolution">{c.proposed.resolution}</InspectorField>
             )}

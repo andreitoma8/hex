@@ -24,7 +24,7 @@ export const initCommand = new Command('init')
   .option('--docs <url>', 'Documentation URL')
   .option('--output-dir <dir>', 'Output directory', '.hex')
   .option('--exclude <globs>', 'Comma-separated exclude globs')
-  .option('--github-repo <owner/repo>', 'GitHub repo for issue syncing (sets settings.github.repo)')
+
   .option('--mode <mode>', 'Audit mode: full | diff (differential audit against --base)', 'full')
   .option('--base <commit>', 'Differential mode: the previously audited commit')
   .option(
@@ -217,7 +217,6 @@ export const initCommand = new Command('init')
         scope: uniqueScope,
         exclude: excludeGlobs,
         outputDir: opts.outputDir,
-        githubRepo: opts.githubRepo,
         scopeGlobs: scopeGlobs,
         mode,
         baseCommit,
@@ -353,9 +352,8 @@ Skills are in \`.claude/skills/\` and auto-discovered by Claude Code. Type \`/\`
 6. \`/fuzz\` — Fuzz the accepted invariants (Echidna / Medusa / Foundry); violations become cards
 7. \`/diane\` — Turn recorded narration into notes and review ticks
 8. \`/ingest-aa-report\` — Ingest a Nethermind AuditAgent scan
-9. \`/sync-issues\` — Two-way GitHub Issues sync (GitHub canonical)
-10. \`/fix-review\` — Check the client's fixes (PoCs re-run at the fix commit) and update GitHub
-11. \`/generate-report\` — Emit the LaTeX report sections
+9. \`/fix-review\` — Check the client's fixes (PoCs re-run at the fix commit) and update the cards
+10. \`/generate-report\` — Emit the LaTeX report sections
 
 ## Hex MCP tools
 
@@ -421,16 +419,11 @@ Recommendations are suggestions, not orders. The protocol team owns the fix; you
 
 ### Findings (report-facing content)
 
-A finding's title, description, and recommendation are published verbatim in the client's report. Write them to a single standard, whatever the source:
+A finding's title, description, and recommendation are published verbatim in the client's report. The full standard, for every source, is \`.claude/skills/write-finding/references/finding-standard.md\`; read it before writing or editing finding text. In short:
 
-- **Structure for readability.** Split the description into short paragraphs that separate how the code is supposed to work (expected behavior), what is wrong (the flaw), and the impact. Not one dense block. No markdown headings and no bold section labels (\`**Summary**:\`, \`**Impact**:\`) — the separation is paragraph breaks.
-- **Backtick every Solidity identifier.** Functions as \`\` \`functionName(...)\` \`\` with literal \`(...)\`; contracts, variables, constants, and hex/number literals in plain backticks. Standard names (ERC-4626, UUPS) stay plain. Never leave a bare identifier in the prose.
-- **Show the offending code.** Include a minimal fenced \`\`\`solidity block of the relevant code rather than describing it only in words.
-- **No line numbers.** Don't cite specific source lines ("line 56"); they drift when code or comments change. The code snippet replaces them.
-- **Stand alone, no cross-references to other findings.** Never cite another issue by its Hex id (\`H-NNN\`) or by number/title. Report readers have no Hex ids and sections get reordered. Describe any shared mechanism inline.
-- **No PoC references.** Don't name or link the proof-of-concept test or its path. The PoC lives in the validation memo, not the report.
-
-These apply to findings from every source (manual, spec-conformance, AuditAgent, GitHub) identically.
+- **Fewest words that get the point across.** The reader has read the protocol overview and nothing else. Say what is wrong, how it happens, what it costs, and stop.
+- **Nothing about how the issue was found or checked.** No PoCs, tests, simulations or their figures, tools, skills, agents, Hex ids (\`H-NNN\`) or other findings. That goes in the card's notes or the memo.
+- **Show the offending code** in a minimal fenced \`\`\`solidity block, with no line numbers, and backtick every identifier (functions as \`\` \`functionName(...)\` \`\`).
 
 Apply these to every skill output without being reminded.
 `;

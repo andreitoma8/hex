@@ -6,7 +6,7 @@ import { extractFacts, type BuildInfo } from '../facts/extract.js';
 import {
   autoMoveTarget,
   createIssue,
-  markSynced,
+  moveIssue,
   patchIssue,
   recordValidation,
   revertAutoMove,
@@ -112,34 +112,16 @@ describe('validation and auto-move', () => {
     expect(tracking(id).validation.auto_moved_to).toBeUndefined();
   });
 
-  it('records a PoC on a synced card without moving it', () => {
+  it('reads a card an older Hex synced to GitHub as an editable Verified card', () => {
     const id = createIssue(out, { source: 'manual', title: 'Unbounded fee', severity: 'Low' });
-    markSynced(out, id, {
-      issue_number: 7,
-      issue_url: 'https://github.com/o/r/issues/7',
-      state: 'open',
-      last_synced_at: new Date().toISOString(),
-      sync_status: 'in_sync',
-      comments: [],
-    });
-    const { movedTo } = recordValidation(
-      out,
-      id,
-      {
-        verdict: 'reproduced',
-        validated_by: 'agent',
-        poc_file: 'test/hex-pocs/H-001.t.sol',
-        poc_status: 'passing',
-        reality_gate: true,
-      },
-      { autoMove: true },
-    );
-    expect(movedTo).toBeNull();
-    expect(tracking(id)).toMatchObject({
-      status: 'synced',
-      poc_status: 'passing',
-      poc_file: 'test/hex-pocs/H-001.t.sol',
-    });
+    const file = path.join(out, 'tracking.json');
+    const raw = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    raw.findings.find((t: { id: string }) => t.id === id).status = 'synced';
+    fs.writeFileSync(file, JSON.stringify(raw));
+
+    patchIssue(out, id, { title: 'Fee has no upper bound', resolution: 'Fixed' });
+    expect(tracking(id)).toMatchObject({ status: 'verified', title: 'Fee has no upper bound' });
+    expect(moveIssue(out, id, 'potential').status).toBe('pending_validation');
   });
 });
 

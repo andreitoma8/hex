@@ -61,7 +61,7 @@ Parse the AuditAgent output (markdown with severity-tagged sections per finding)
   "tool": "auditagent",
   "title": "<finding title>",
   "severity": "Critical | High | Medium | Low | Info",
-  "description": "<reshape AuditAgent's raw text into the same structured, readable form a manual finding uses — do NOT paste its verbose single paragraph. See 'Description format' below. The verbatim original stays in raw-output.md.>",
+  "description": "<AuditAgent's claim rewritten to the finding standard; do NOT paste its verbose single paragraph. See 'Finding text' below. The verbatim original stays in raw-output.md.>",
   "affected_code": [
     {
       "file": "<path>",
@@ -74,14 +74,11 @@ Parse the AuditAgent output (markdown with severity-tagged sections per finding)
 }
 ```
 
-### Description format (same standard as every source)
+### Finding text (same standard as every source)
 
-AuditAgent emits one long unformatted paragraph per finding. Do not carry that shape into the board. Rewrite each `description` to the same standard a manual `/write-finding` finding uses, so AuditAgent, manual, conformance, and GitHub findings are indistinguishable in the report:
+AuditAgent emits one long unformatted paragraph per finding. Do not carry that shape, or its length, into the board. Rewrite each `title` and `description` to `.claude/skills/write-finding/references/finding-standard.md`, and never mention AuditAgent or the scan in them. The offending code goes in `affected_code[].snippet`, which the report renders.
 
-- **Short paragraphs that separate the parts:** how the code is supposed to work (expected behavior), what is wrong (the flaw), and the impact. Not a single dense block.
-- **No markdown headings and no bold section labels** (`**Summary**:`/`**Impact**:`). The separation is paragraph breaks.
-- **Backtick every Solidity identifier**, functions as `` `functionName(...)` `` with literal `(...)`, contracts/variables/constants in plain backticks. Never leave a bare identifier in the prose.
-- **Show the offending code** via `affected_code[].snippet` (it renders in the report) rather than describing it only in words; no source line numbers.
+Skip the reader review here: many of these cards will be rejected. `/prevalidate` and `/validate-finding` run it on the ones that become Verified.
 
 Write the full array under:
 

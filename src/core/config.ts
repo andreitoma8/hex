@@ -78,7 +78,6 @@ export interface CreateConfigOptions {
   scope: string[];
   exclude?: string[];
   outputDir?: string;
-  githubRepo?: string;
   /** Raw --scope globs, kept so `hex diff` can test deleted/renamed paths. */
   scopeGlobs?: string[];
   mode?: 'full' | 'diff';
@@ -123,16 +122,6 @@ export function createConfig(options: CreateConfigOptions): Config {
     settings: {
       output_dir: options.outputDir ?? '.hex',
       finding_template: 'default',
-      ...(options.githubRepo
-        ? {
-            github: {
-              repo: options.githubRepo,
-              default_labels: ['hex', 'audit'],
-              severity_label_prefix: 'severity:',
-              publish_status: ['verified' as const],
-            },
-          }
-        : {}),
       ...(options.mode === 'diff' ? { report: { audit_type: 'Differential Review' } } : {}),
     },
   };

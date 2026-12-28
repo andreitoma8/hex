@@ -2,8 +2,7 @@ import type { BoardIssue } from '@/lib/types';
 
 /**
  * Single source of truth for the finding markdown format used by the board's
- * "Copy as HackMD" button (and matching the GitHub issue body the /sync-issues
- * skill renders). Keep this aligned with src/skills/sync-issues.md.
+ * "Copy as HackMD" button.
  */
 export interface FormatContext {
   /** config.json settings.report.repository_url, if set */
@@ -17,7 +16,7 @@ function fileLink(file: string, ctx: FormatContext): string {
     const base = ctx.repositoryUrl.replace(/\/+$/, '');
     return `[\`${file}\`](${base}/blob/${ctx.commit}/${file})`;
   }
-  // Empty link target — explicit, matches the GitHub issue template.
+  // Empty link target: the auditor fills it in.
   return `[\`${file}\`]()`;
 }
 
@@ -57,7 +56,7 @@ export function flattenDescription(desc: string): string {
     .join('\n');
 }
 
-/** The five-field body shared by HackMD copy and the GitHub issue body. */
+/** The five-field body. */
 function bodyFields(issue: BoardIssue, ctx: FormatContext): string {
   const seen = new Set<string>();
   const files = issue.code_locations
@@ -86,64 +85,4 @@ function bodyFields(issue: BoardIssue, ctx: FormatContext): string {
  */
 export function findingToHackmd(issue: BoardIssue, ctx: FormatContext = {}): string {
   return `## [${issue.severity}] ${issue.title}\n\n${bodyFields(issue, ctx)}\n\n---\n`;
-}
-
-/**
- * GitHub issue body: no heading (the GH issue title carries `[Severity] Title`),
- * no attribution, and NO hidden footer. Issue identity is the GitHub issue
- * number, so nothing needs to be embedded in the body — it is exactly the five
- * fields, "nothing more, nothing less".
- */
-export function findingToGithubBody(issue: BoardIssue, ctx: FormatContext = {}): string {
-  return bodyFields(issue, ctx);
-}
-
-export interface ParsedGithubBody {
-  files: string[];
-  description: string;
-  recommendation: string;
-  status: string;
-  update_from_client: string;
-}
-
-/**
- * Inverse of `findingToGithubBody`: parse a GitHub issue body back into fields
- * so `/sync-issues` can pull GitHub edits into local findings. Returns null when
- * the body is blatantly not in our template (no `**Description**:` marker), so
- * the caller can warn and skip. This is the format spec the sync skill mirrors.
- */
-export function parseGithubBody(body: string): ParsedGithubBody | null {
-  if (!/(^|\n)\s*\*\*Description\*\*\s*:/.test(body)) return null;
-
-  // Split on the bold field labels, keeping the text that follows each up to
-  // the next label.
-  const labels = [
-    'File(s)',
-    'Description',
-    'Recommendation(s)',
-    'Status',
-    'Update from the client',
-  ];
-  const section = (label: string): string => {
-    const others = labels
-      .filter((l) => l !== label)
-      .map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    const esc = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp(
-      `\\*\\*${esc}\\*\\*\\s*:\\s*([\\s\\S]*?)(?=\\n\\s*\\*\\*(?:${others.join('|')})\\*\\*\\s*:|$)`,
-    );
-    const m = re.exec(body);
-    return m ? m[1].trim() : '';
-  };
-
-  const filesRaw = section('File(s)');
-  const files = Array.from(filesRaw.matchAll(/\[`([^`]+)`\]/g)).map((m) => m[1]);
-
-  return {
-    files,
-    description: section('Description'),
-    recommendation: section('Recommendation(s)'),
-    status: section('Status') || 'Unresolved',
-    update_from_client: section('Update from the client'),
-  };
 }

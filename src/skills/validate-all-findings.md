@@ -6,7 +6,7 @@ description: 'Walk every Potential issue on the board and validate them one by o
 
 Runs `/validate-finding` over every issue currently in the **Potential** column, one at a time, so the auditor can clear the backlog in a single pass without naming each id.
 
-Each issue gets `/validate-finding`'s full two-axis verdict — correctness **and** the Step-2.5 security-relevance gate. **`auditagent` / `ai-audit` / `github` findings skew recall-over-precision, so the realism gate is mandatory for them**; `manual` / `conformance` items already passed an auditor's eye and can lean lighter.
+Each issue gets `/validate-finding`'s full two-axis verdict — correctness **and** the Step-2.5 security-relevance gate. **`auditagent` / `ai-audit` findings skew recall-over-precision, so the realism gate is mandatory for them**; `manual` / `conformance` items already passed an auditor's eye and can lean lighter.
 
 **Machine-generated cards first go through `/prevalidate`.** If the Potential column holds `unverified` cards (AI audit, AuditAgent, invariant) that have no `validation` yet, offer to run `/prevalidate` on them first: it validates them in parallel with PoCs and moves the conclusive ones, so this interactive pass only sees what really needs the auditor. Cards that already carry an agent verdict show it; start from that memo (`.hex/validations/<id>_memo.md`) instead of from scratch.
 
@@ -39,7 +39,7 @@ Then run the full **`/validate-finding`** flow for that `<id>` exactly as that s
 1. Assemble context (the tracking entry + its source record + the affected source).
 2. Trace the claim in the code.
 3. Reach a verdict (correctness + the Step-2.5 security-relevance gate):
-   - **Verified** (true + security-relevant) → re-rate severity, ask PoC-vs-memo, write the memo, `hex issue patch <id> ...` + `hex issue move <id> --to verified`.
+   - **Verified** (true + security-relevant) → re-rate severity, ask PoC-vs-memo, write the memo, bring the text to the finding standard and run the reader review, `hex issue patch <id> ...` + `hex issue move <id> --to verified`.
    - **Rejected — by-design** (true, not security-relevant) → memo with `Disposition: by-design`, `hex issue patch <id> --resolution Acknowledged` + `hex issue move <id> --to rejected`.
    - **Rejected — incorrect** (false) → `hex issue move <id> --to rejected` (no resolution), memo records why.
    - **Uncertain** → leave in place, `hex issue patch <id> --notes "<open questions>"`.
@@ -62,4 +62,4 @@ Validated N Potential issues:
   → Left for review (uncertain):    U
 ```
 
-Remind the auditor of the next steps: `/sync-issues` to push the Verified findings to GitHub, then `/generate-report` for the report.
+Remind the auditor of the next step: `/generate-report`, which builds the report from the Verified findings.

@@ -22,7 +22,7 @@ import { Chip } from '@/components/ui/Chip';
 import { Button } from '@/components/ui/Button';
 import { Kbd } from '@/components/ui/Kbd';
 import { useToast } from '@/components/ui/Toast';
-import { IconChevron, IconExternal } from '@/components/ui/Icons';
+import { IconChevron } from '@/components/ui/Icons';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { useHotkeys } from '@/lib/hotkeys';
 import { setFocus } from '@/lib/focus';
@@ -41,8 +41,7 @@ interface Rule {
 
 const COLUMNS: Array<{ id: BoardColumn; label: string; hint: string }> = [
   { id: 'potential', label: 'Potential', hint: 'Awaiting validation' },
-  { id: 'verified', label: 'Verified', hint: 'Confirmed, ready to sync' },
-  { id: 'synced', label: 'Synced', hint: 'On GitHub; edit there' },
+  { id: 'verified', label: 'Verified', hint: 'Confirmed, goes in the report' },
   { id: 'invalid', label: 'Rejected', hint: 'Not in the report' },
   { id: 'duplicate', label: 'Duplicate', hint: 'Covered by another card' },
 ];
@@ -54,7 +53,6 @@ const COLUMN_LABEL: Record<BoardColumn, string> = Object.fromEntries(
 const STATUS_FOR: Record<BoardColumn, string> = {
   potential: 'pending_validation',
   verified: 'verified',
-  synced: 'synced',
   invalid: 'rejected',
   duplicate: 'duplicate',
 };
@@ -114,7 +112,6 @@ export function BoardClient({
   const [collapsed, setCollapsed] = useState<Record<BoardColumn, boolean>>({
     potential: false,
     verified: false,
-    synced: false,
     invalid: true,
     duplicate: true,
   });
@@ -159,7 +156,6 @@ export function BoardClient({
     const m: Record<BoardColumn, BoardIssue[]> = {
       potential: [],
       verified: [],
-      synced: [],
       invalid: [],
       duplicate: [],
     };
@@ -219,7 +215,7 @@ export function BoardClient({
     if (!e.over) return;
     const to = e.over.id as BoardColumn;
     const card = live.find((i) => i.id === e.active.id);
-    if (!card || card.column === to || to === 'synced' || card.column === 'synced') return;
+    if (!card || card.column === to) return;
     void move(card.id, to);
   };
 
@@ -244,7 +240,7 @@ export function BoardClient({
       if (order.length) select(order[Math.max(0, i - 1)]);
     },
     e: (e) => {
-      if (selected && selected.column !== 'synced') {
+      if (selected) {
         e.preventDefault();
         setEditing(true);
       }
@@ -369,7 +365,7 @@ function Column({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
-  const { isOver, setNodeRef } = useDroppable({ id: column.id, disabled: column.id === 'synced' });
+  const { isOver, setNodeRef } = useDroppable({ id: column.id });
 
   if (collapsed) {
     return (
@@ -442,10 +438,8 @@ function Card({
   selected: boolean;
   onSelect: (id: string) => void;
 }) {
-  const locked = card.column === 'synced';
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: card.id,
-    disabled: locked,
   });
   const style: React.CSSProperties = transform
     ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 40 }
@@ -455,8 +449,8 @@ function Card({
       ref={setNodeRef}
       data-card={card.id}
       style={style}
-      {...(locked ? {} : attributes)}
-      {...(locked ? {} : listeners)}
+      {...attributes}
+      {...listeners}
       onClick={() => !transform && onSelect(card.id)}
       className={cn(
         'cursor-pointer select-none rounded-lg border bg-surface-1 px-3 py-2.5',
@@ -495,7 +489,6 @@ function CardInspector({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const locked = card.column === 'synced';
   const v = card.validation;
 
   const revert = async () => {
@@ -528,26 +521,12 @@ function CardInspector({
       onClose={onClose}
       actions={
         <>
-          <Button
-            onClick={() => setEditing(true)}
-            disabled={locked}
-            title={locked ? 'Synced to GitHub: edit it there' : undefined}
-          >
+          <Button onClick={() => setEditing(true)}>
             Edit <Kbd>e</Kbd>
           </Button>
           <Button variant="ghost" onClick={copy}>
             Copy as HackMD
           </Button>
-          {card.github_issue_url && (
-            <a
-              href={card.github_issue_url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-body text-text-secondary hover:bg-surface-2 hover:text-text-primary"
-            >
-              #{card.github_issue_number} <IconExternal className="h-3.5 w-3.5" />
-            </a>
-          )}
         </>
       }
     >
@@ -654,13 +633,6 @@ function CardInspector({
           )}
           {card.reasoning && <p className="mt-1 text-body text-text-secondary">{card.reasoning}</p>}
         </InspectorSection>
-      )}
-
-      {locked && (
-        <p className="mt-2 text-caption text-text-tertiary">
-          Synced to GitHub and read-only here. Edit it on GitHub, then run{' '}
-          <code className="font-mono">/sync-issues</code>.
-        </p>
       )}
     </Inspector>
   );

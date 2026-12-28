@@ -4,7 +4,7 @@
  */
 import { listSubdirs, readJsonFile, readNestedJsonFile } from '@/lib/data';
 import { functionsForFinding } from '../../../src/core/dedup';
-import type { BoardColumn, BoardIssue, CardRef, CardValidation, SyncState } from '@/lib/types';
+import type { BoardColumn, BoardIssue, CardRef, CardValidation } from '@/lib/types';
 import { projectRoot, readFacts } from './workspace';
 
 type Sev = BoardIssue['severity'];
@@ -20,7 +20,6 @@ interface FindingsFile {
     update_from_client?: string;
     root_cause?: { locations?: Array<{ file: string; snippet?: string }> };
     poc?: { status?: string; file?: string | null; validation_memo?: string | null };
-    github?: { issue_number?: number; issue_url?: string; state?: string; sync_status?: string };
     category?: string;
     validation?: CardValidation;
     source_ref?: string | null;
@@ -74,22 +73,11 @@ interface SpecFile {
   }>;
 }
 
-function syncState(
-  status: string | undefined,
-  github: { issue_number?: number; state?: string; sync_status?: string } | undefined,
-): SyncState {
-  if (status !== 'verified' && status !== 'synced') return 'none';
-  if (!github?.issue_number) return 'unsynced';
-  if (github.sync_status && github.sync_status !== 'in_sync') return 'conflict';
-  return github.state === 'closed' ? 'synced_closed' : 'synced_open';
-}
-
 export function statusToColumn(status: string | undefined): BoardColumn {
   switch (status) {
     case 'verified':
+    case 'synced': // Hex up to 0.9.0 locked cards it had synced to GitHub
       return 'verified';
-    case 'synced':
-      return 'synced';
     case 'rejected':
       return 'invalid';
     case 'duplicate':
@@ -163,10 +151,6 @@ export function buildBoard(): BoardIssue[] {
       resolution: f?.resolution,
       update_from_client: f?.update_from_client,
       code_locations: locations,
-      github_issue_url: f?.github?.issue_url,
-      github_issue_number: f?.github?.issue_number,
-      github_state: f?.github?.state,
-      sync_state: syncState(t.status, f?.github),
       duplicate_of: t.duplicate_of ?? dup?.matches ?? null,
       match_signals: dup?.match_signals
         ? {
@@ -203,10 +187,6 @@ export function buildBoard(): BoardIssue[] {
       resolution: f.resolution,
       update_from_client: f.update_from_client,
       code_locations: locations,
-      github_issue_url: f.github?.issue_url,
-      github_issue_number: f.github?.issue_number,
-      github_state: f.github?.state,
-      sync_state: syncState('verified', f.github),
       duplicate_of: null,
       category: f.category,
       poc_status: f.poc?.status as BoardIssue['poc_status'],

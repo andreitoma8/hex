@@ -1,6 +1,6 @@
 /**
  * One dedup engine for every finding source (manual, AuditAgent, /ai-audit,
- * conformance, GitHub, prior-audit, invariant). The deterministic part —
+ * conformance, prior-audit, invariant). The deterministic part —
  * mapping cards to exact functions and ranking candidates — lives here; the
  * semantic judgement (root cause, attack vector) is the agent's, against the
  * rules below, which exist only in this file.
@@ -23,8 +23,7 @@ They are duplicates when at least one holds:
 2. root_cause = same AND contract = true AND attack_vector = same
 3. root_cause = overlapping AND function = true AND attack_vector = same
 
-The canonical card is the earliest-created card that is not itself a duplicate.
-A synced (GitHub) card always wins over a local one.`;
+The canonical card is the earliest-created card that is not itself a duplicate.`;
 
 interface FindingLike {
   id: string;

@@ -1,5 +1,5 @@
 ---
-description: 'Fix review: map the client''s fix commits to findings, re-run each PoC at the fix commit, review unmapped changes, then update Status and "Update from the client" on GitHub after one confirmation'
+description: 'Fix review: map the client''s fix commits to findings, re-run each PoC at the fix commit, review unmapped changes, then update Status and "Update from the client" on the cards after one confirmation'
 ---
 
 # Skill: Fix Review
@@ -10,7 +10,7 @@ Use `npx --no-install hex …` for every Hex command.
 
 ## Step 1 — Inputs
 
-Ask for the **fix commit** (default `HEAD`; it must exist locally, so `git fetch` first) and confirm the **audited commit** (default: `settings.report.initial_commit`, else `project.commit` in `.hex/config.json`). If the audit's cards are synced to GitHub, `settings.github.repo` must be set.
+Ask for the **fix commit** (default `HEAD`; it must exist locally, so `git fetch` first) and confirm the **audited commit** (default: `settings.report.initial_commit`, else `project.commit` in `.hex/config.json`).
 
 ## Step 2 — Deterministic pass
 
@@ -18,7 +18,7 @@ Ask for the **fix commit** (default `HEAD`; it must exist locally, so `git fetch
 npx --no-install hex fix-review --from <audited> --to <fix>
 ```
 
-It diffs the two commits on compiler facts (exact changed functions and storage layout) and maps changes and commit messages (`H-012`, `#12`) to every Verified or Synced card. It re-runs each card's PoC (`test/hex-pocs/…`) at the fix commit in a throwaway worktree, then writes `.hex/fix-review/<fix-sha>.json`, with per card `status` (`fixed` / `not_fixed` / `unknown` / `unaddressed`), evidence, PoC before/after, the changed functions and commits, plus `unmapped_changes`.
+It diffs the two commits on compiler facts (exact changed functions and storage layout) and maps changes and commit messages (`H-012`) to every Verified card. It re-runs each card's PoC (`test/hex-pocs/…`) at the fix commit in a throwaway worktree, then writes `.hex/fix-review/<fix-sha>.json`, with per card `status` (`fixed` / `not_fixed` / `unknown` / `unaddressed`), evidence, PoC before/after, the changed functions and commits, plus `unmapped_changes`.
 
 ## Step 3 — Judgement where the evidence is not conclusive
 
@@ -39,11 +39,11 @@ Record each verdict, so the dashboard's Changes page shows it as reviewed:
 npx --no-install hex fix-review reviewed <fix> <Contract.function> --note "<one or two sentences; name the card if you filed one>"
 ```
 
-## Step 5 — One confirmation, then GitHub
+## Step 5 — One confirmation, then the cards
 
-Show the whole batch as a table: card · GitHub issue · proposed Status · Update text. Then ask once:
+Show the whole batch as a table: card · proposed Status · Update text. Then ask once:
 
-> Apply these N updates to GitHub issues in `<repo>`? (Only the **Status** and **Update from the client** fields of each issue change.)
+> Apply these N updates to the cards? (Only the **Status** and **Update from the client** fields of each card change.)
 
 Only after an explicit yes:
 
@@ -51,7 +51,7 @@ Only after an explicit yes:
 npx --no-install hex fix-review apply <fix-sha>
 ```
 
-It rewrites just those two fields in each issue body and leaves every other byte alone. `--dry-run` prints the new bodies without editing. Then run `/sync-issues` so the local cards pull the new state, and record the fix commit as the report's final commit in `.hex/config.json` → `settings.report.final_commit`.
+It writes just those two fields on each card, which is where the report reads them; `--dry-run` prints the changes instead. Then record the fix commit as the report's final commit in `.hex/config.json` → `settings.report.final_commit`.
 
 ## Step 6 — Summary
 

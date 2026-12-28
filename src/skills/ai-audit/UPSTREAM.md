@@ -43,7 +43,8 @@ By hand:
   `{dir}/winners.tsv` before the work dir is deleted. The report it writes is unchanged apart
   from the disclaimer.
 - New: `references/hex-export.sh` (winners → `hex-digest.md`) and `references/hex-board.md`
-  (Turn 6: digest → raw records → `hex issue new` cards; triage-rule exclusions; dedup through
+  (Turn 6: digest → raw records, written to `write-finding/references/finding-standard.md` →
+  `hex issue new` cards; triage-rule exclusions; dedup through
   the shared `hex issue dedup` / `mark-duplicate` engine; leads → `hex note lead`; then
   `/prevalidate` on the new cards).
 - Every Hex command is `npx --no-install hex …` (an unrelated npm package is named `hex`).

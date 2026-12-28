@@ -4,16 +4,13 @@ import path from 'node:path';
 import { logger } from '../core/logger.js';
 import { loadProjectContext } from '../core/config.js';
 import { reportError } from '../core/errors.js';
+import { lintFindingText } from '../core/finding-lint.js';
 import {
   moveIssue,
   patchIssue,
   createIssue,
-  markSynced,
   type BoardColumn,
   type Severity,
-  type Resolution,
-  type GithubLink,
-  type SyncFields,
   COLUMN_TO_STATUS,
   ISSUE_SOURCES,
   recordValidation,
@@ -23,10 +20,6 @@ import {
 } from '../core/issues.js';
 import { dedupCandidates, excludeByRule, markDuplicate, type MatchSignals } from '../core/dedup.js';
 import { readRules } from '../core/rules.js';
-
-function readFileTrim(p: string): string {
-  return fs.readFileSync(path.resolve(p), 'utf-8').trim();
-}
 
 /** Commander collector for repeatable options (e.g. --file a --file b). */
 function collect(value: string, previous: string[]): string[] {
@@ -119,6 +112,7 @@ const patchCmd = new Command('patch')
         const updated = patchIssue(outputDir, id, updates);
         logger.success(`Patched ${id} (${Object.keys(updates).join(', ')})`);
         logger.dim(`severity=${updated.severity}  resolution=${updated.resolution ?? '(none)'}`);
+        for (const warning of lintFindingText(updates)) logger.warn(warning);
       } catch (err) {
         reportError(err);
         process.exit(1);
@@ -164,7 +158,7 @@ const newCmd = new Command('new')
   .requiredOption('--title <title>', 'Issue title')
   .option(
     '--source-ref <ref>',
-    'Origin record id (conformance item id, auditagent / ai-audit id, GitHub issue number, prior-audit finding id)',
+    'Origin record id (conformance item id, auditagent / ai-audit id, prior-audit finding id)',
   )
   .option('--severity <severity>', 'Critical | High | Medium | Low | Info')
   .option('--file <path>', 'Affected file path (repeatable; sets the File(s) line)', collect, [])
@@ -194,64 +188,6 @@ const newCmd = new Command('new')
         });
         // Print the bare id on stdout so skills can capture it.
         console.log(id);
-      } catch (err) {
-        reportError(err);
-        process.exit(1);
-      }
-    },
-  );
-
-const syncSetCmd = new Command('sync-set')
-  .description('Mark an issue synced to GitHub (only /sync-issues should call this)')
-  .argument('<id>', 'Local issue id (H-NNN)')
-  .requiredOption('--issue-number <n>', 'GitHub issue number')
-  .requiredOption('--issue-url <url>', 'GitHub issue URL')
-  .option('--state <state>', 'open | closed', 'open')
-  .option('--title <title>', 'Title from GitHub')
-  .option('--severity <severity>', 'Severity from GitHub')
-  .option('--resolution <resolution>', 'Status/resolution from GitHub')
-  .option('--description-file <path>', 'Description body from GitHub')
-  .option('--recommendation-file <path>', 'Recommendation body from GitHub')
-  .option('--update-from-client-file <path>', 'Client update body from GitHub')
-  .option('--project <dir>', 'Project directory')
-  .action(
-    (
-      id: string,
-      opts: {
-        issueNumber: string;
-        issueUrl: string;
-        state?: string;
-        title?: string;
-        severity?: string;
-        resolution?: string;
-        descriptionFile?: string;
-        recommendationFile?: string;
-        updateFromClientFile?: string;
-        project?: string;
-      },
-    ) => {
-      try {
-        const outputDir = resolveOutputDir(opts);
-        const github: GithubLink = {
-          issue_number: parseInt(opts.issueNumber, 10),
-          issue_url: opts.issueUrl,
-          state: opts.state === 'closed' ? 'closed' : 'open',
-          last_synced_at: new Date().toISOString(),
-          sync_status: 'in_sync',
-          comments: [],
-        };
-        const fields: SyncFields = {};
-        if (opts.title != null) fields.title = opts.title;
-        if (opts.severity != null) fields.severity = opts.severity as Severity;
-        if (opts.resolution != null) fields.resolution = opts.resolution as Resolution;
-        if (opts.descriptionFile != null) fields.description = readFileTrim(opts.descriptionFile);
-        if (opts.recommendationFile != null)
-          fields.recommendation = readFileTrim(opts.recommendationFile);
-        if (opts.updateFromClientFile != null)
-          fields.update_from_client = readFileTrim(opts.updateFromClientFile);
-
-        markSynced(outputDir, id, github, fields);
-        logger.success(`${id} synced to GitHub issue #${github.issue_number} (locked)`);
       } catch (err) {
         reportError(err);
         process.exit(1);
@@ -441,7 +377,7 @@ const excludeCmd = new Command('exclude')
 
 export const issueCommand = new Command('issue')
   .description(
-    'Inspect and mutate issues on the board (new / move / patch / show / validation / dedup / mark-duplicate / exclude / sync-set)',
+    'Inspect and mutate issues on the board (new / move / patch / show / validation / dedup / mark-duplicate / exclude)',
   )
   .addCommand(newCmd)
   .addCommand(validationCmd)
@@ -451,5 +387,4 @@ export const issueCommand = new Command('issue')
   .addCommand(excludeCmd)
   .addCommand(moveCmd)
   .addCommand(patchCmd)
-  .addCommand(syncSetCmd)
   .addCommand(showCmd);
