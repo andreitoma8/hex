@@ -1,0 +1,37 @@
+# Publishes hex-audit to npm when a version tag is pushed:
+#   npm version X.Y.Z --no-git-tag-version, commit, then git tag vX.Y.Z && git push origin vX.Y.Z
+# npm trusts this workflow through OIDC (package settings → Trusted publishing), so there is no
+# token to store. npm matches it by filename: renaming this file breaks publishing.
+name: publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Tag matches package.json
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit && npx tsc --noEmit -p dashboard
+      - name: Test
+        run: npm test
+      - name: Lint
+        run: npm run lint
+      # prepack builds the CLI and the dashboard.
+      - run: npm publish

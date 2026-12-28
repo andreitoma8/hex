@@ -47,6 +47,10 @@
     "security"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andreitoma8/hex.git"
+  },
   "engines": {
     "node": ">=18.0.0"
   },
