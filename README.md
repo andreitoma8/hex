@@ -36,6 +36,7 @@ The two halves meet on the dashboard's **Review** page, a calm workspace next to
 - Independent readers each model one cluster of contracts, and a docs reader extracts what the documentation promises without ever seeing the code.
 - A synthesizer merges the drafts into one model: actors, assets, privileges and their worst cases, trust assumptions, dependencies, state machines, accounting equations, risky flows, and proposed invariants.
 - Skeptics then check every claim against the code without seeing the synthesizer's reasoning. Claims end up `verified` or `contested`, and contested claims are often where the bugs are.
+- A guide writer turns the verified model into a **guided read**: seven chapters, from what the protocol does in plain words to where it can break. You can also listen to it: a local voice reads it and lights up each word.
 
 **Diagrams that explain.** Five views drawn from the verified model, rendered in Excalidraw, each with a one-sentence takeaway:
 
@@ -47,7 +48,7 @@ The two halves meet on the dashboard's **Review** page, a calm workspace next to
 
 You can edit them in the dashboard and put them in the report.
 
-**Findings with proof.** `/ai-audit` runs 12 attacker agents (a fork of pashov's solidity-auditor). `/prevalidate` reproduces each new machine finding with a PoC or refutes it with two independent agents, and conclusive cases move on their own. `/validate-finding` writes a PoC by default. One dedup engine serves every source. Triage rules (trusted roles, out-of-scope tokens, known issues) feed back into every AI run so the same false positives stop coming back.
+**Findings with proof.** `/ai-audit` runs 12 attacker agents (a fork of pashov's solidity-auditor). `/prevalidate` reproduces each new machine finding with a PoC or refutes it with two independent agents, and conclusive cases move on their own. `/validate-finding` writes a PoC by default. One dedup engine serves every source. Triage rules (trusted roles, out-of-scope tokens, known issues) feed back into every AI run so the same false positives stop coming back. Findings are written in the fewest words that explain the issue, and a fresh agent reads the text as a user and as a developer before it is done.
 
 **A review workspace next to the CLI.** The dashboard tracks review per function (unread → read → questioned → cleared), ranks blind spots by risk, lets you walk flows and comment in the code, and shows the board, the model and the report. Select something in the dashboard and ask Claude about "this": the Hex MCP server tells the CLI session what you are looking at.
 
@@ -58,9 +59,9 @@ Everything stays local: no server, no database, no accounts.
 - **Claude Code**
 - **Node.js** (v18+) and npm
 - **Foundry** (`forge`), or Hardhat if that is what the project uses
-- Optional: **Medusa** / **Echidna** for `/fuzz`; `gh` (GitHub CLI) for `/sync-issues` and `/fix-review`; a local Whisper engine (`pip install faster-whisper`) for Diane; a local voice (`pip install kokoro soundfile`, plus `espeak-ng`) to listen to the Model; the AuditAgent CLI for `/ingest-aa-report`
+- Optional: **Medusa** / **Echidna** for `/fuzz`; a local Whisper engine (`pip install faster-whisper`) for Diane; a local voice (`pip install kokoro soundfile`, plus `espeak-ng`) to listen to the Model; the AuditAgent CLI for `/ingest-aa-report`
 
-`hex doctor` checks all of it.
+`hex doctor` checks Node, Claude Code and Foundry.
 
 ## Quick Start
 
@@ -79,16 +80,16 @@ Inside Claude Code:
 /init-audit
 ```
 
-It asks for the scope, commit, chain, docs and (optionally) the GitHub repo, then:
+It asks for the scope, commit, chain and docs, then:
 
 1. Runs the dependency-safety gate before anything compiles.
 2. Builds the exact facts.
 3. Runs the agent waves.
-4. Builds the diagrams.
+4. Builds the diagrams and writes the guided read.
 5. Files conformance deviations as Potential cards.
 6. Opens the dashboard at `http://localhost:3000`.
 
-Accept the invariants that hold (on the Model page or with `hex invariant accept`), then start reading. The **Today** page tells you where.
+Read or listen to the guide on the Model page and accept the invariants that hold (there or with `hex invariant accept`), then start on the code. The **Today** page tells you where.
 
 > Always call the CLI as `hex …` or `npx --no-install hex …`. An unrelated npm package is named `hex`; a bare `npx hex` on a machine without hex-audit would download and run it.
 
@@ -106,7 +107,7 @@ Accept the invariants that hold (on the Model page or with `hex invariant accept
 | 1    | Contract readers (one per cluster), docs extractor (docs only), standards checker, prior-audit importer | **siloed** | claim drafts                                                  |
 | 2    | Synthesizer                                                                                             | shared     | `model/protocol.json`, `model/invariants.json`, `overview.md` |
 | 3    | Skeptics (per model section), conformance checker, regression checker                                   | **siloed** | verified / contested claims, conformance cards                |
-| 4    | Diagram composers (per view)                                                                            | shared     | `model/diagrams/*.excalidraw`                                 |
+| 4    | Diagram composers (per view), guide writer                                                              | shared     | `model/diagrams/*.excalidraw`, `model/guide.json`             |
 
 #### Differential audits
 
@@ -139,12 +140,12 @@ Transcription is local (Whisper).
 
 **Record findings and run the AI.**
 
-- **Manual findings:** `/write-finding`.
+- **Manual findings:** `/write-finding`. Every source writes to one short standard (`write-finding/references/finding-standard.md`), and a fresh agent reads the text as a user and as a developer before it is done.
 - **AI audit:** `/ai-audit` runs 12 attacker agents over the scope, or over the changed and impacted code in a differential audit. Every agent is briefed with your accepted invariants and triage rules. Findings land on the board, deduped against everything there, and leads go to the contract notes. Then `/prevalidate` runs on the new cards.
 - **AuditAgent:** `/ingest-aa-report <scan-id>` ingests a Nethermind AuditAgent scan the same way.
 - **Fuzzing:** `/fuzz` (a fork of pashov's fizz) turns accepted invariants into Echidna/Medusa/Foundry suites. Results sync back to each invariant; a violation becomes a card whose repro test is its PoC.
 
-### Phase 3: Validate, sync
+### Phase 3: Validate
 
 - **`/prevalidate`.** Validates every new machine-generated card in parallel. It moves a card on its own only in two conclusive cases:
   - **reproduced:** the PoC passes, asserts the impact, and the finding passes the reality gate → Verified;
@@ -153,10 +154,6 @@ Transcription is local (Whisper).
   Everything else waits for you with a verdict and memo. Every auto-move is marked and can be reverted with one click.
 
 - **`/validate-finding`** and **`/validate-all-findings`**: correctness, then a reality gate (true _and_ a security issue?). A PoC is the default and is recorded on the card. Rejecting a finding as by-design or out of scope proposes a triage rule.
-- **`/sync-issues`.** Two-way sync with GitHub Issues, and GitHub is the source of truth:
-  - Identity is the issue number.
-  - Synced cards are read-only in Hex: edit on GitHub and pull.
-  - Verified cards are pushed as the five-field body (File(s), Description, Recommendation(s), Status, Update from the client).
 
 ### Phase 4: Fix review and report
 
@@ -165,27 +162,26 @@ Transcription is local (Whisper).
   2. Re-runs every PoC at the fix commit in a throwaway worktree. A PoC that reproduced the bug and now fails is the strongest proof of a fix.
   3. Sends the rest to judgement agents.
   4. Flags code the fixes changed that no finding explains, reviews each change, and records the verdict (a new card when it finds a problem).
-  5. After **one confirmation**, updates only the Status and Update-from-the-client fields of each GitHub issue.
-- **`/generate-report`**. Emits the seven LaTeX report sections, as `.txt` + `.tex`, from the synced issues. The System Overview uses the verified model and embeds the diagrams you marked "Use in report".
+  5. After **one confirmation**, updates only the Status and Update-from-the-client fields of each card.
+- **`/generate-report`**. Emits the seven LaTeX report sections, as `.txt` + `.tex`, from the Verified cards. The System Overview uses the verified model and embeds the diagrams you marked "Use in report".
 
 ---
 
 ## Claude Code Skills
 
-| Skill                                       | What it does                                                                                                              |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `init-audit`                                | Safety gate, exact facts, multi-agent protocol model + invariants + conformance + diagrams; full or differential          |
-| `ai-audit`                                  | 12 parallel attacker agents (pashov solidity-auditor v4.1 fork); findings → board (deduped, pre-validated), leads → notes |
-| `prevalidate`                               | Parallel PoC-or-refute validation of new machine cards; conclusive cases auto-move                                        |
-| `fuzz`, `fuzz-sync`, `fuzz-convert`         | Fuzz accepted invariants (pashov fizz fork); violations become cards                                                      |
-| `write-finding`                             | Record a manual finding as a Potential card                                                                               |
-| `validate-finding`, `validate-all-findings` | Validate cards; PoC by default; propose triage rules                                                                      |
-| `generate-poc`                              | Write and run a PoC (used by the validators)                                                                              |
-| `diane`                                     | Narration → structured notes, pair-audit corrections, review ticks                                                        |
-| `ingest-aa-report`                          | Ingest a Nethermind AuditAgent scan                                                                                       |
-| `sync-issues`                               | Two-way GitHub Issues sync (GitHub canonical)                                                                             |
-| `fix-review`                                | Check fixes (PoCs re-run at the fix commit) and update GitHub after confirmation                                          |
-| `generate-report`                           | LaTeX report sections + figures                                                                                           |
+| Skill                                       | What it does                                                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `init-audit`                                | Safety gate, exact facts, multi-agent protocol model + invariants + conformance + diagrams + guided read; full or differential |
+| `ai-audit`                                  | 12 parallel attacker agents (pashov solidity-auditor v4.1 fork); findings → board (deduped, pre-validated), leads → notes      |
+| `prevalidate`                               | Parallel PoC-or-refute validation of new machine cards; conclusive cases auto-move                                             |
+| `fuzz`, `fuzz-sync`, `fuzz-convert`         | Fuzz accepted invariants (pashov fizz fork); violations become cards                                                           |
+| `write-finding`                             | Record a manual finding as a Potential card; a fresh agent reviews the text as a user and as a developer                       |
+| `validate-finding`, `validate-all-findings` | Validate cards; PoC by default; propose triage rules                                                                           |
+| `generate-poc`                              | Write and run a PoC (used by the validators)                                                                                   |
+| `diane`                                     | Narration → structured notes, pair-audit corrections, review ticks                                                             |
+| `ingest-aa-report`                          | Ingest a Nethermind AuditAgent scan                                                                                            |
+| `fix-review`                                | Check fixes (PoCs re-run at the fix commit) and update the cards after confirmation                                            |
+| `generate-report`                           | LaTeX report sections + figures                                                                                                |
 
 Skills live in `.claude/skills/<name>/` and are editable per project. `hex claude` / `hex update-skills` only remove skills Hex installed itself (tracked in `.claude/skills/.hex-skills.json`).
 
@@ -212,7 +208,7 @@ Six destinations, one question each:
 | **Model**   | How does the system work? A guided read in seven chapters, from plain words to where it can break, that you can also listen to (a local voice reads it aloud and lights each word as it is spoken). Excalidraw diagrams placed by type (custody, privileges, accounting, flows, state machines) with takeaways (editable, exportable to the report), actors, assets, privileges, trust, dependencies, accounting, invariants, spec conformance; verified vs contested claims |
 | **Review**  | What have I read? Contracts → functions with review state and risk; full code viewer; inspector with facts, notes, cards and Diane's recorder                                                                                                                                                                                                                                                                                                                                |
 | **Changes** | (differential audits, or after `/fix-review`) What changed, what it reaches, storage layout; fix review results                                                                                                                                                                                                                                                                                                                                                              |
-| **Board**   | Potential / Verified / Synced / Rejected / Duplicate, with validation verdicts, PoCs and auto-move reverts                                                                                                                                                                                                                                                                                                                                                                   |
+| **Board**   | Potential / Verified / Rejected / Duplicate, with validation verdicts, PoCs and auto-move reverts                                                                                                                                                                                                                                                                                                                                                                            |
 | **Report**  | The LaTeX sections and figures, ready to paste into Overleaf                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 It refreshes live as the CLI writes to `.hex/`. `⌘K` searches pages, contracts, functions, cards and invariants.
@@ -249,24 +245,24 @@ It refreshes live as the CLI writes to `.hex/`. `⌘K` searches pages, contracts
 
 ## CLI Reference
 
-| Command                                                                                               | What it does                                                                                                                                                                                                            |
-| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hex doctor`                                                                                          | Preflight check                                                                                                                                                                                                         |
-| `hex claude`                                                                                          | Install skills into `.claude/skills/`, register the MCP server                                                                                                                                                          |
-| `hex init [--mode diff --base <c>] …`                                                                 | Initialise the audit config                                                                                                                                                                                             |
-| `hex analyze`                                                                                         | `facts` + `stats` (+ `diff` in differential mode)                                                                                                                                                                       |
-| `hex facts` / `hex facts query <q> [ref]`                                                             | Build exact facts and the navigation index (`.hex/xref.json`) / query them: `callers`, `call-sites`, `callees`, `implementations`, `readers`, `writers`, `layout`, `linearization`, `entry-points`, `reach`, `function` |
-| `hex stats`                                                                                           | nSLOC, ERCs, coverage                                                                                                                                                                                                   |
-| `hex diff [--focus <file>] [--scan-files]`                                                            | Differential analysis                                                                                                                                                                                                   |
-| `hex model show\|validate\|apply-verdicts`                                                            | The protocol model                                                                                                                                                                                                      |
-| `hex invariant list\|accept\|reject\|set-test\|link-issue\|export\|sync-fuzz`                         | Invariants                                                                                                                                                                                                              |
-| `hex diagram build\|list`                                                                             | Build Excalidraw scenes from specs                                                                                                                                                                                      |
-| `hex review mark\|status\|blind-spots`                                                                | The per-function review map                                                                                                                                                                                             |
-| `hex issue new\|move\|patch\|show\|validation\|revert-auto\|dedup\|mark-duplicate\|exclude\|sync-set` | Board cards                                                                                                                                                                                                             |
-| `hex rules list\|add\|remove\|export`                                                                 | Triage rules                                                                                                                                                                                                            |
-| `hex note …`                                                                                          | Notes (Diane), including `note lead`                                                                                                                                                                                    |
-| `hex fix-review [run]\|propose\|reviewed\|apply`                                                      | Fix review                                                                                                                                                                                                              |
-| `hex mcp`                                                                                             | The MCP server (started by Claude Code)                                                                                                                                                                                 |
-| `hex dashboard [--port <n>] [--no-open]`                                                              | The review workspace                                                                                                                                                                                                    |
-| `hex ai-status [--watch]`                                                                             | AuditAgent scan status                                                                                                                                                                                                  |
-| `hex update`, `hex update-skills`                                                                     | Update the package / re-sync skills                                                                                                                                                                                     |
+| Command                                                                                     | What it does                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hex doctor`                                                                                | Preflight check                                                                                                                                                                                                         |
+| `hex claude`                                                                                | Install skills into `.claude/skills/`, register the MCP server                                                                                                                                                          |
+| `hex init [--mode diff --base <c>] …`                                                       | Initialise the audit config                                                                                                                                                                                             |
+| `hex analyze`                                                                               | `facts` + `stats` (+ `diff` in differential mode)                                                                                                                                                                       |
+| `hex facts` / `hex facts query <q> [ref]`                                                   | Build exact facts and the navigation index (`.hex/xref.json`) / query them: `callers`, `call-sites`, `callees`, `implementations`, `readers`, `writers`, `layout`, `linearization`, `entry-points`, `reach`, `function` |
+| `hex stats`                                                                                 | nSLOC, ERCs, coverage                                                                                                                                                                                                   |
+| `hex diff [--focus <file>] [--scan-files]`                                                  | Differential analysis                                                                                                                                                                                                   |
+| `hex model show\|validate\|apply-verdicts`                                                  | The protocol model                                                                                                                                                                                                      |
+| `hex invariant list\|accept\|reject\|set-test\|link-issue\|export\|sync-fuzz`               | Invariants                                                                                                                                                                                                              |
+| `hex diagram build\|list`                                                                   | Build Excalidraw scenes from specs                                                                                                                                                                                      |
+| `hex review mark\|status\|blind-spots`                                                      | The per-function review map                                                                                                                                                                                             |
+| `hex issue new\|move\|patch\|show\|validation\|revert-auto\|dedup\|mark-duplicate\|exclude` | Board cards                                                                                                                                                                                                             |
+| `hex rules list\|add\|remove\|export`                                                       | Triage rules                                                                                                                                                                                                            |
+| `hex note …`                                                                                | Notes (Diane), including `note lead`                                                                                                                                                                                    |
+| `hex fix-review [run]\|propose\|reviewed\|apply`                                            | Fix review                                                                                                                                                                                                              |
+| `hex mcp`                                                                                   | The MCP server (started by Claude Code)                                                                                                                                                                                 |
+| `hex dashboard [--port <n>] [--no-open]`                                                    | The review workspace                                                                                                                                                                                                    |
+| `hex ai-status [--watch]`                                                                   | AuditAgent scan status                                                                                                                                                                                                  |
+| `hex update`, `hex update-skills`                                                           | Update the package / re-sync skills                                                                                                                                                                                     |
