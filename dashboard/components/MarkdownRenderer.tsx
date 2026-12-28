@@ -57,6 +57,25 @@ export function escapeBlockMarkers(text: string): string {
 }
 
 /**
+ * Module-level on purpose: a component function made during render is a new type each time, so
+ * React would replace the text nodes, and Listen's word ranges point into them.
+ */
+const INLINE: Components = {
+  p: ({ children }) => <>{children}</>,
+  code: ({ children }) => (
+    <code className="rounded bg-surface-2 px-1 py-px font-mono text-[0.86em] text-text-primary">
+      {children}
+    </code>
+  ),
+  strong: ({ children }) => <strong className="font-semibold text-text-primary">{children}</strong>,
+  a: ({ href, children }) => (
+    <a href={href} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+      {children}
+    </a>
+  ),
+};
+
+/**
  * Inline markdown for short strings (lead text, bullets, model claims).
  * Renders without a block <p> wrapper so it sits inline.
  */
@@ -72,23 +91,7 @@ export function InlineMarkdown({
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm, ...(plugins ?? [])]}
-      components={{
-        ...components,
-        p: ({ children }) => <>{children}</>,
-        code: ({ children }) => (
-          <code className="rounded bg-surface-2 px-1 py-px font-mono text-[0.86em] text-text-primary">
-            {children}
-          </code>
-        ),
-        strong: ({ children }) => (
-          <strong className="font-semibold text-text-primary">{children}</strong>
-        ),
-        a: ({ href, children }) => (
-          <a href={href} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-            {children}
-          </a>
-        ),
-      }}
+      components={components ? { ...components, ...INLINE } : INLINE}
     >
       {escapeBlockMarkers(children)}
     </ReactMarkdown>
